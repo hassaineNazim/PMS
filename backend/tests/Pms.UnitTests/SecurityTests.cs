@@ -1,72 +1,55 @@
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 using Pms.Infrastructure.Security;
 using Xunit;
 
 namespace Pms.UnitTests;
 
-public class LoginThrottleTests
+public class DeviceTokenTests
 {
-    private sealed class FakeClock(DateTimeOffset start) : TimeProvider
+    private sealed class FakeClock : TimeProvider
     {
-        public DateTimeOffset Now { get; set; } = start;
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private const string Key = "demo|admin@demo.com";
+    private readonly FakeClock _clock = new();
+    private readonly TrustedDevice _device = new(Guid.NewGuid(), DeviceTokenService.NewDeviceId());
+
+    private DeviceTokenService Service(string secret = "unit_tests_secret_key_at_least_32_chars!!") =>
+        new(Options.Create(new JwtOptions { Secret = secret }), _clock);
 
     [Fact]
-    public void Account_is_locked_after_max_failures()
+    public void Issued_token_is_recognised() =>
+        Service().Validate(Service().Issue(_device)).Should().Be(_device);
+
+    [Fact]
+    public void Token_cannot_be_moved_to_another_account()
     {
-        var clock = new FakeClock(DateTimeOffset.UtcNow);
-        var throttle = new LoginThrottle(clock);
-
-        for (var i = 0; i < LoginThrottle.MaxFailures - 1; i++) throttle.RegisterFailure(Key);
-        throttle.IsLocked(Key, out _).Should().BeFalse();
-
-        throttle.RegisterFailure(Key);
-        throttle.IsLocked(Key, out var retry).Should().BeTrue();
-        retry.Should().Be(LoginThrottle.LockDuration);
+        var parts = Service().Issue(_device).Split('.');
+        parts[0] = Guid.NewGuid().ToString("N");
+        Service().Validate(string.Join('.', parts)).Should().BeNull();
     }
 
     [Fact]
-    public void Lock_expires_after_lock_duration()
-    {
-        var clock = new FakeClock(DateTimeOffset.UtcNow);
-        var throttle = new LoginThrottle(clock);
-        for (var i = 0; i < LoginThrottle.MaxFailures; i++) throttle.RegisterFailure(Key);
-
-        clock.Now += LoginThrottle.LockDuration + TimeSpan.FromSeconds(1);
-
-        throttle.IsLocked(Key, out _).Should().BeFalse();
-        throttle.RegisterFailure(Key); // a fresh window starts: one failure is not a lock
-        throttle.IsLocked(Key, out _).Should().BeFalse();
-    }
+    public void Token_signed_with_another_secret_is_rejected() =>
+        Service().Validate(Service("another_secret_key_of_at_least_32_chars!!").Issue(_device)).Should().BeNull();
 
     [Fact]
-    public void Old_failures_outside_the_window_do_not_count()
+    public void Expired_token_is_rejected()
     {
-        var clock = new FakeClock(DateTimeOffset.UtcNow);
-        var throttle = new LoginThrottle(clock);
-        for (var i = 0; i < LoginThrottle.MaxFailures - 1; i++) throttle.RegisterFailure(Key);
-
-        clock.Now += LoginThrottle.Window + TimeSpan.FromSeconds(1);
-        throttle.RegisterFailure(Key);
-
-        throttle.IsLocked(Key, out _).Should().BeFalse();
+        var token = Service().Issue(_device);
+        _clock.Now += DeviceTokenService.Lifetime + TimeSpan.FromSeconds(1);
+        Service().Validate(token).Should().BeNull();
     }
 
-    [Fact]
-    public void Successful_login_resets_the_counter_and_keys_are_independent()
-    {
-        var throttle = new LoginThrottle(new FakeClock(DateTimeOffset.UtcNow));
-        for (var i = 0; i < LoginThrottle.MaxFailures - 1; i++) throttle.RegisterFailure(Key);
-        throttle.Reset(Key);
-        throttle.RegisterFailure(Key);
-        throttle.IsLocked(Key, out _).Should().BeFalse();
-
-        for (var i = 0; i < LoginThrottle.MaxFailures; i++) throttle.RegisterFailure("other|x@y.z");
-        throttle.IsLocked(Key, out _).Should().BeFalse();
-    }
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("a.b.c")]
+    [InlineData("a.b.c.d")]
+    public void Malformed_token_is_rejected(string? token) =>
+        Service().Validate(token).Should().BeNull();
 }
 
 public class JwtSecretTests

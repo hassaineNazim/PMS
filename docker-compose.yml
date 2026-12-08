@@ -33,8 +33,10 @@ services:
       Display__BaseUrl: ${DISPLAY_BASEURL:-http://localhost:8080/procentric/api}
       Swagger__Enabled: ${SWAGGER_ENABLED:-false}
       Cors__Origins__0: "http://localhost:8090"
+    # Local access only: browsers go through the web container, which sets the real
+    # client address. Exposing this port would let callers forge X-Forwarded-For.
     ports:
-      - "5080:8080"
+      - "127.0.0.1:5080:8080"
 
   web:
     build:

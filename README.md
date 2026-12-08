@@ -32,7 +32,14 @@ docker compose up --build
 
 La base est migrée, la contrainte anti-double-booking installée et un établissement de démonstration créé automatiquement au premier démarrage.
 
-**Sécurité au démarrage** : hors environnement `Development`, l'API refuse de démarrer si `JWT_SECRET` est vide, trop court (< 32 caractères) ou laissé à la valeur d'exemple. La base PostgreSQL n'est pas exposée sur l'hôte. La connexion est limitée à 10 tentatives/minute par adresse IP et un compte est bloqué 15 minutes après 5 échecs.
+**Sécurité au démarrage** : hors environnement `Development`, l'API refuse de démarrer si `JWT_SECRET` est vide, trop court (< 32 caractères) ou laissé à la valeur d'exemple. La base PostgreSQL n'est pas exposée sur l'hôte et l'API n'y est joignable qu'en local (`127.0.0.1:5080`) : les navigateurs passent par le frontend.
+
+**Protection de la connexion** : 10 tentatives/minute, et 15 minutes de blocage après 5 échecs. Le blocage vise la *source* des échecs, pas le compte :
+
+- un navigateur qui s'est déjà connecté au compte est un **appareil connu** (cookie signé, 180 jours) : il a son propre compteur, que personne d'autre ne peut remplir ;
+- un appareil inconnu est compté par compte + adresse IP, avec un plafond de 50 échecs par compte (toutes adresses confondues) contre les attaques distribuées.
+
+Les compteurs sont en base (`login_throttles`) : ils survivent aux redémarrages et sont partagés entre instances de l'API. La limite de 10 tentatives/minute reste, elle, en mémoire de chaque instance.
 
 ## Piliers de robustesse
 

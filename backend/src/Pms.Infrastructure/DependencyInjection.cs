@@ -34,7 +34,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton<ILoginThrottle, LoginThrottle>();
+        services.AddSingleton<DeviceTokenService>();
+        services.AddScoped<ILoginThrottle, LoginThrottle>();
 
         // Invoicing & documents
         services.AddSingleton<IInvoiceDocumentGenerator, QuestPdfInvoiceGenerator>();

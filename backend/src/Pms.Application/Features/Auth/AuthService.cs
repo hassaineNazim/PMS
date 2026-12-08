@@ -9,17 +9,11 @@ public class AuthService(
     IPasswordHasher hasher,
     IJwtTokenService jwt,
     ICurrentUser currentUser,
-    ILoginThrottle throttle) : IAuthService
+    ILoginThrottle throttle,
+    ILoginClient client) : IAuthService
 {
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
-        // Lock key = establishment + e-mail, so one hotel's lockout never blocks another.
-        var throttleKey = $"{request.TenantSlug?.Trim().ToLowerInvariant()}|{request.Email.Trim().ToLowerInvariant()}";
-        if (throttle.IsLocked(throttleKey, out var retryAfter))
-            throw new TooManyAttemptsException(
-                $"Too many failed login attempts. Try again in {Math.Ceiling(retryAfter.TotalMinutes)} minute(s).",
-                retryAfter);
-
         // Users are tenant-scoped, but at login time there is no tenant context yet,
         // so we resolve across tenants by email (+ optional slug disambiguation) and
         // ignore the global query filter for this single lookup.
@@ -33,12 +27,26 @@ public class AuthService(
         }
 
         var user = await query.FirstOrDefaultAsync(ct);
+
+        // Count per real account (not per typed slug/e-mail pair, which would give
+        // several counters to the same account). Unknown e-mails are throttled too,
+        // so the response does not reveal which accounts exist.
+        var attempt = new LoginAttempt(
+            user is null ? $"unknown:{request.Email.Trim().ToLowerInvariant()}" : $"user:{user.Id:N}",
+            user is null ? null : client.GetTrustedDeviceId(user.Id),
+            client.Address);
+        if (await throttle.GetRetryAfterAsync(attempt, ct) is { } retryAfter)
+            throw new TooManyAttemptsException(
+                $"Too many failed login attempts. Try again in {Math.Ceiling(retryAfter.TotalMinutes)} minute(s).",
+                retryAfter);
+
         if (user is null || !hasher.Verify(request.Password, user.PasswordHash))
         {
-            throttle.RegisterFailure(throttleKey);
+            // Not cancellable: hanging up early must not avoid being counted.
+            await throttle.RegisterFailureAsync(attempt, CancellationToken.None);
             throw new BusinessRuleException("Invalid email or password.");
         }
-        throttle.Reset(throttleKey);
+        await throttle.ResetAsync(attempt, ct);
 
         var tenant = await db.Tenants.IgnoreQueryFilters()
             .Include(t => t.License)
@@ -50,6 +58,7 @@ public class AuthService(
 
         user.LastLoginAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+        client.TrustDevice(user.Id);
 
         var (token, expiresAt) = jwt.CreateToken(user);
         return new AuthResponse(token, expiresAt, Map(user));

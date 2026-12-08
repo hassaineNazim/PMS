@@ -32,6 +32,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<ILoginClient, LoginClient>();
 
 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
@@ -66,8 +67,10 @@ builder.Services.AddCors(options => options.AddPolicy("frontend", policy =>
     policy.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"])
           .AllowAnyHeader().AllowAnyMethod()));
 
-// Real client IP behind the nginx front (same Docker network). Only private-range
-// proxies are trusted, so a direct caller cannot spoof X-Forwarded-For from outside.
+// Real client IP behind the nginx front (same Docker network). Docker may relay calls
+// to a published port through its gateway, which is in these private ranges too: the
+// API port must not be reachable from outside (docker-compose binds it to 127.0.0.1),
+// otherwise a direct caller could forge X-Forwarded-For.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -78,13 +81,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
 });
 
-// Login brute-force protection, layer 1: per client IP (layer 2, per account, is
-// in AuthService via ILoginThrottle).
+// Login brute-force protection, layer 1: request rate per known device, or per IP
+// (layer 2, failures per account and source, is in AuthService via ILoginThrottle).
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        LoginClient.GetRateLimitPartition(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 10,
