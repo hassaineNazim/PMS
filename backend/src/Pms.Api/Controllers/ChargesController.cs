@@ -6,7 +6,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/charges")]
-[Authorize]
+[Authorize(Roles = Roles.FrontDesk)]
 public class ChargesController(IChargeService charges) : ControllerBase
 {
     [HttpGet]

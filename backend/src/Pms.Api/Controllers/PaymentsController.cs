@@ -7,7 +7,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api")]
-[Authorize]
+[Authorize(Roles = Roles.FrontDesk)]
 public class PaymentsController(IPaymentService payments, IFolioService folio) : ControllerBase
 {
     [HttpGet("reservations/{reservationId:guid}/folio")]

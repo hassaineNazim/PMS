@@ -7,7 +7,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = Roles.FrontDesk)]
 public class InvoicesController(IInvoiceService invoices) : ControllerBase
 {
     [HttpGet]

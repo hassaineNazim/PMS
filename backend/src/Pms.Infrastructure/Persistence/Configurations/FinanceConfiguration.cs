@@ -16,6 +16,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.Property(p => p.StampDuty).HasPrecision(10, 2);
         b.Property(p => p.Reference).HasMaxLength(100);
         b.Ignore(p => p.SignedAmount);
+        b.Ignore(p => p.SignedCollected);
         b.HasOne(p => p.Reservation).WithMany().HasForeignKey(p => p.ReservationId)
             .OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(p => new { p.TenantId, p.PaidAt });

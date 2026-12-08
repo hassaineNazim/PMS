@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Pms.Application.Common;
+using Pms.Application.Features.Billing;
 using Pms.Application.Features.Pricing;
 using Pms.Domain.Entities;
 using Pms.Domain.Enums;
@@ -7,7 +8,11 @@ using Pms.Domain.Exceptions;
 
 namespace Pms.Application.Features.Reservations;
 
-public class ReservationService(IApplicationDbContext db, ICurrentTenant tenant, IPricingService pricing) : IReservationService
+public class ReservationService(
+    IApplicationDbContext db,
+    ICurrentTenant tenant,
+    IPricingService pricing,
+    IFolioService folio) : IReservationService
 {
     private async Task<Tenant> CurrentTenantAsync(CancellationToken ct) =>
         await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == tenant.TenantId, ct)
@@ -112,7 +117,32 @@ public class ReservationService(IApplicationDbContext db, ICurrentTenant tenant,
 
         await EnsureNoOverlapAsync(request.RoomId, request.CheckIn, request.CheckOut, id, ct);
 
-        var tenantEntity = await CurrentTenantAsync(ct);
+        // Room move during an in-house stay: the old room is released (to be cleaned)
+        // and the new one becomes occupied, so room statuses stay truthful.
+        var roomChanged = res.RoomId != request.RoomId;
+        if (roomChanged && res.Status == ReservationStatus.CheckedIn)
+        {
+            if (room.Status is RoomStatus.Occupied or RoomStatus.OutOfService)
+                throw new ConflictException($"Room {room.Number} is not available for a move ({room.Status}).");
+
+            var oldRoom = await db.Rooms.FirstOrDefaultAsync(r => r.Id == res.RoomId, ct);
+            if (oldRoom is not null)
+            {
+                oldRoom.Status = RoomStatus.Dirty;
+                oldRoom.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+            room.Status = RoomStatus.Occupied;
+            room.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
+        // The meal supplement is a price snapshot taken at booking: only re-price it
+        // when the board type actually changes.
+        if (res.MealPlan != request.MealPlan)
+        {
+            var tenantEntity = await CurrentTenantAsync(ct);
+            res.MealPlanSupplement = tenantEntity.MealSupplement(request.MealPlan);
+        }
+
         res.GuestId = request.GuestId;
         res.RoomId = request.RoomId;
         res.CheckIn = request.CheckIn;
@@ -120,11 +150,13 @@ public class ReservationService(IApplicationDbContext db, ICurrentTenant tenant,
         res.Adults = request.Adults;
         res.Children = request.Children;
         res.MealPlan = request.MealPlan;
-        res.MealPlanSupplement = tenantEntity.MealSupplement(request.MealPlan);
         res.Notes = request.Notes;
         res.TotalAmount = await pricing.ComputeRoomTotalAsync(room, request.CheckIn, request.CheckOut, ct);
         res.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+
+        // Re-sync the invoice issued at check-in (no-op before check-in).
+        await folio.RefreshInvoiceAsync(id, ct);
 
         return await GetByIdAsync(id, ct);
     }

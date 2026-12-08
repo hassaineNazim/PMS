@@ -6,7 +6,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api")]
-[Authorize]
+[Authorize(Roles = Roles.FrontDesk)]
 public class CheckInController(ICheckInService checkIn) : ControllerBase
 {
     [HttpPost("checkin/{reservationId:guid}")]

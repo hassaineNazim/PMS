@@ -34,4 +34,11 @@ public interface IApplicationDbContext
     /// (used to make check-in atomic and resilient).
     /// </summary>
     Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes a lock, held until the current transaction ends, that serialises
+    /// invoice numbering for one tenant, so two concurrent check-ins can never
+    /// draw the same invoice number. Must be called inside a transaction.
+    /// </summary>
+    Task LockInvoiceNumberingAsync(Guid tenantId, CancellationToken cancellationToken = default);
 }

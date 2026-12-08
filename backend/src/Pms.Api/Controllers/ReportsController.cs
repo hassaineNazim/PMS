@@ -6,7 +6,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/reports")]
-[Authorize]
+[Authorize(Roles = Roles.FrontDesk)]
 public class ReportsController(IReportService reports) : ControllerBase
 {
     [HttpGet("main-courante")]

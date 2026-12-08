@@ -112,6 +112,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant
         });
     }
 
+    public async Task LockInvoiceNumberingAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        // Transaction-scoped advisory lock keyed on the tenant: released automatically
+        // on commit/rollback. Other providers (EF InMemory in unit tests) have no
+        // concurrency to guard against.
+        if (!Database.IsNpgsql()) return;
+        var key = $"invoice-number:{tenantId}";
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+    }
+
     private void StampTimestamps()
     {
         foreach (var entry in ChangeTracker.Entries<Entity>())

@@ -1,28 +1,34 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
-const links = [
+// Mirrors the backend [Authorize(Roles = …)] rules so users only see pages they can use.
+const FRONT_DESK = ['Admin', 'Manager', 'Receptionist'];
+const MANAGEMENT = ['Admin', 'Manager'];
+const HOUSEKEEPING = ['Admin', 'Manager', 'Housekeeping'];
+
+const links: { to: string; label: string; end?: boolean; roles?: string[] }[] = [
   { to: '/', label: 'Tableau de bord', end: true },
-  { to: '/reservations', label: 'Réservations' },
+  { to: '/reservations', label: 'Réservations', roles: FRONT_DESK },
   { to: '/rooms', label: 'Chambres' },
-  { to: '/housekeeping', label: 'Housekeeping' },
-  { to: '/guests', label: 'Clients' },
-  { to: '/invoices', label: 'Factures' },
-  { to: '/cash', label: 'Caisse' },
-  { to: '/rates', label: 'Tarifs' },
-  { to: '/reports', label: 'Rapports' },
-  { to: '/staff', label: 'Personnel' },
-  { to: '/settings', label: 'Paramètres' },
+  { to: '/housekeeping', label: 'Housekeeping', roles: HOUSEKEEPING },
+  { to: '/guests', label: 'Clients', roles: FRONT_DESK },
+  { to: '/invoices', label: 'Factures', roles: FRONT_DESK },
+  { to: '/cash', label: 'Caisse', roles: FRONT_DESK },
+  { to: '/rates', label: 'Tarifs', roles: MANAGEMENT },
+  { to: '/reports', label: 'Rapports', roles: FRONT_DESK },
+  { to: '/staff', label: 'Personnel', roles: MANAGEMENT },
+  { to: '/settings', label: 'Paramètres', roles: MANAGEMENT },
 ];
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const visible = links.filter((l) => !l.roles || (user && l.roles.includes(user.role)));
   return (
     <div className="layout">
       <aside className="sidebar">
         <div className="brand">🏨 PMS</div>
         <nav>
-          {links.map((l) => (
+          {visible.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end}>
               {l.label}
             </NavLink>

@@ -76,7 +76,8 @@ public class CashRegisterService(IApplicationDbContext db, ICurrentTenant tenant
     private async Task<decimal> CashMovementsAsync(CashSession s, CancellationToken ct) =>
         await db.Payments
             .Where(p => p.CashSessionId == s.Id && p.Method == PaymentMethod.Cash)
-            .SumAsync(p => p.Type == PaymentType.Refund ? -p.Amount : p.Amount, ct);
+            // Stamp duty is handed over in cash with the payment, so it is in the drawer.
+            .SumAsync(p => (p.Type == PaymentType.Refund ? -p.Amount : p.Amount) + p.StampDuty, ct);
 
     private static CashSessionDto Map(CashSession s) => new(
         s.Id, s.UserName, s.OpenedAt, s.ClosedAt, s.OpeningFloat, s.CashMovements, s.ExpectedCash,

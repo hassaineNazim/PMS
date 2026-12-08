@@ -128,9 +128,19 @@ public class CheckInService(
 
     private async Task<Invoice> BuildInvoiceAsync(Reservation reservation, Room room, Tenant tenant, CancellationToken ct)
     {
+        // Serialise numbering per tenant (we are inside the check-in transaction),
+        // then continue from the highest number already issued this year. Numbers
+        // are zero-padded, so the lexical maximum is the numeric maximum.
+        await db.LockInvoiceNumberingAsync(reservation.TenantId, ct);
         var year = DateTime.UtcNow.Year;
-        var countThisYear = await db.Invoices.CountAsync(i => i.CreatedAt.Year == year, ct);
-        var number = $"INV-{year}-{(countThisYear + 1):D5}";
+        var prefix = $"INV-{year}-";
+        var last = await db.Invoices
+            .Where(i => i.Number.StartsWith(prefix))
+            .OrderByDescending(i => i.Number)
+            .Select(i => i.Number)
+            .FirstOrDefaultAsync(ct);
+        var next = last is not null && int.TryParse(last[prefix.Length..], out var n) ? n + 1 : 1;
+        var number = $"{prefix}{next:D5}";
 
         var invoice = new Invoice
         {

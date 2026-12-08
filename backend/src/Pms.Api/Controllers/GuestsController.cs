@@ -7,7 +7,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = Roles.FrontDesk)]
 public class GuestsController(IGuestService guests) : ControllerBase
 {
     [HttpGet]

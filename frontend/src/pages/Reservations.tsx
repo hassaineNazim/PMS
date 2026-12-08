@@ -181,7 +181,8 @@ function FolioModal({ reservation, onClose }: { reservation: ReservationDto; onC
   async function addPayment() {
     try {
       const res = await api.post('/payments', { reservationId: reservation.id, amount, method, type: ptype });
-      if (res.data.stampDuty > 0) alert(`Paiement enregistré. Timbre fiscal : ${money(res.data.stampDuty)}`);
+      if (res.data.stampDuty > 0)
+        alert(`Paiement enregistré. Timbre fiscal : ${money(res.data.stampDuty)} à encaisser en plus — total à percevoir : ${money(res.data.amount + res.data.stampDuty)}`);
       load();
     } catch (e) { alert(apiError(e)); }
   }

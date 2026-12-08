@@ -24,6 +24,7 @@ public class ReservationsController(IReservationService reservations) : Controll
         => Ok(await reservations.GetAvailableRoomsAsync(request, ct));
 
     [HttpPost]
+    [Authorize(Roles = Roles.FrontDesk)]
     public async Task<ActionResult<ReservationDto>> Create(CreateReservationRequest request, CancellationToken ct)
     {
         var res = await reservations.CreateAsync(request, ct);
@@ -31,10 +32,12 @@ public class ReservationsController(IReservationService reservations) : Controll
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = Roles.FrontDesk)]
     public async Task<ActionResult<ReservationDto>> Update(Guid id, UpdateReservationRequest request, CancellationToken ct)
         => Ok(await reservations.UpdateAsync(id, request, ct));
 
     [HttpPost("{id:guid}/cancel")]
+    [Authorize(Roles = Roles.FrontDesk)]
     public async Task<ActionResult<ReservationDto>> Cancel(Guid id, CancellationToken ct)
         => Ok(await reservations.CancelAsync(id, ct));
 }

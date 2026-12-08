@@ -59,5 +59,8 @@ public class Invoice : TenantEntity
         Total = decimal.Round(Subtotal + TaxAmount + StampDuty, 2);
         BalanceDue = decimal.Round(Total - AmountPaid, 2);
         if (BalanceDue <= 0 && Total > 0) Status = InvoiceStatus.Paid;
+        // A paid invoice reopens if the balance becomes due again (payment deleted,
+        // stay extended, extra charge posted…).
+        else if (BalanceDue > 0 && Status == InvoiceStatus.Paid) Status = InvoiceStatus.Pending;
     }
 }

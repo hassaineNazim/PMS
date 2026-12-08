@@ -64,12 +64,27 @@ public class FolioService(IApplicationDbContext db, ICurrentTenant tenant) : IFo
         var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.ReservationId == reservationId, ct);
         if (invoice is null) return;
 
+        // Keep the stay lines in sync with the reservation (dates, room, meal plan
+        // may be edited after check-in).
+        var res = await db.Reservations.Include(r => r.Room)
+            .FirstOrDefaultAsync(r => r.Id == reservationId, ct);
+        if (res is not null)
+        {
+            invoice.RoomId = res.RoomId;
+            invoice.CheckIn = res.CheckIn;
+            invoice.CheckOut = res.CheckOut;
+            invoice.Nights = res.Nights;
+            if (res.Room is not null) invoice.PricePerNight = res.Room.PricePerNight;
+            invoice.RoomSubtotal = res.TotalAmount;
+            invoice.MealPlanSubtotal = res.MealPlanTotal;
+        }
+
         var charges = await db.Charges.Where(c => c.ReservationId == reservationId).ToListAsync(ct);
         var payments = await db.Payments.Where(p => p.ReservationId == reservationId).ToListAsync(ct);
 
         invoice.ExtrasSubtotal = decimal.Round(charges.Sum(c => c.Total), 2);
         invoice.StampDuty = decimal.Round(payments.Sum(p => p.StampDuty), 2);
-        invoice.AmountPaid = decimal.Round(payments.Sum(p => p.SignedAmount), 2);
+        invoice.AmountPaid = decimal.Round(payments.Sum(p => p.SignedCollected), 2);
         invoice.UpdatedAt = DateTimeOffset.UtcNow;
         invoice.Recalculate();
         await db.SaveChangesAsync(ct);
@@ -86,7 +101,9 @@ public class FolioService(IApplicationDbContext db, ICurrentTenant tenant) : IFo
         var tax = decimal.Round(subtotal * t.DefaultTaxRate / 100m, 2);
         var stamp = decimal.Round(payments.Sum(p => p.StampDuty), 2);
         var total = decimal.Round(subtotal + tax + stamp, 2);
-        var paid = decimal.Round(payments.Sum(p => p.SignedAmount), 2);
+        // The stamp is part of the total AND collected on top of the cash payment
+        // that triggered it, so paying the exact balance in cash settles the folio.
+        var paid = decimal.Round(payments.Sum(p => p.SignedCollected), 2);
         var balance = decimal.Round(total - paid, 2);
         return (room, meal, extras, subtotal, tax, stamp, total, paid, balance);
     }

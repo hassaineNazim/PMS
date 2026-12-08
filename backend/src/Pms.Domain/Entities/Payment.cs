@@ -33,6 +33,13 @@ public class Payment : TenantEntity
 
     public DateTimeOffset PaidAt { get; set; } = DateTimeOffset.UtcNow;
 
-    /// <summary>Signed effect on the cash drawer / amount received (+ in, − refund).</summary>
+    /// <summary>Signed amount applied to the bill (+ in, − refund), excluding the stamp.</summary>
     public decimal SignedAmount => Type == PaymentType.Refund ? -Amount : Amount;
+
+    /// <summary>
+    /// Signed total actually collected from the guest: the amount plus the droit de
+    /// timbre, which is paid on top of a cash receipt. This is what settles the
+    /// folio (whose total includes the stamp) and what enters the cash drawer.
+    /// </summary>
+    public decimal SignedCollected => SignedAmount + StampDuty;
 }
