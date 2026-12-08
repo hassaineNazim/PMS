@@ -22,15 +22,17 @@ Système de gestion hôtelière **commercial, robuste et multi-tenant**, conçu 
 ## Démarrage rapide (Docker)
 
 ```bash
-cp .env.example .env          # ajustez le secret JWT pour la production
+cp .env.example .env          # puis renseignez POSTGRES_PASSWORD et JWT_SECRET (obligatoires)
 docker compose up --build
 ```
 
-- Frontend : http://localhost:8080
-- API + Swagger : http://localhost:5080/swagger
-- Connexion démo : **admin@demo.com** / **admin123** — établissement **demo**
+- Frontend : http://localhost:8090
+- API : http://localhost:5080 — Swagger sur `/swagger` si `SWAGGER_ENABLED=true`
+- Connexion initiale : **admin@demo.com**, établissement **demo**. Mot de passe = `SEED_ADMIN_PASSWORD` s'il est défini, sinon un mot de passe aléatoire affiché **une seule fois** dans les logs de l'API au premier démarrage (`docker logs pms-api`).
 
 La base est migrée, la contrainte anti-double-booking installée et un établissement de démonstration créé automatiquement au premier démarrage.
+
+**Sécurité au démarrage** : hors environnement `Development`, l'API refuse de démarrer si `JWT_SECRET` est vide, trop court (< 32 caractères) ou laissé à la valeur d'exemple. La base PostgreSQL n'est pas exposée sur l'hôte. La connexion est limitée à 10 tentatives/minute par adresse IP et un compte est bloqué 15 minutes après 5 échecs.
 
 ## Piliers de robustesse
 

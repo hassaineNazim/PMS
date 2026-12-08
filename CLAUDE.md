@@ -12,7 +12,7 @@ The active product lives in `backend/` (.NET) and `frontend/` (React). The origi
 
 All builds/tests run inside Docker (no local .NET/Node required). On Windows, run Docker commands via the **PowerShell tool**, not Bash (Git Bash mangles `/src` mount paths).
 
-- Full stack: `docker compose up --build` → web :8080, api :5080/swagger
+- Full stack: `cp .env.example .env` (fill `POSTGRES_PASSWORD`, `JWT_SECRET`), then `docker compose up --build` → web :8090, api :5080 (Swagger only if `SWAGGER_ENABLED=true`)
 - Build backend: `dotnet build backend/Pms.sln -c Release`
 - Unit tests: `dotnet test backend/tests/Pms.UnitTests`
 - Integration tests (needs Docker for Testcontainers): `dotnet test backend/tests/Pms.IntegrationTests`

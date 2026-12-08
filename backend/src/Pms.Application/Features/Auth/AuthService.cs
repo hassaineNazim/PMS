@@ -8,10 +8,18 @@ public class AuthService(
     IApplicationDbContext db,
     IPasswordHasher hasher,
     IJwtTokenService jwt,
-    ICurrentUser currentUser) : IAuthService
+    ICurrentUser currentUser,
+    ILoginThrottle throttle) : IAuthService
 {
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
+        // Lock key = establishment + e-mail, so one hotel's lockout never blocks another.
+        var throttleKey = $"{request.TenantSlug?.Trim().ToLowerInvariant()}|{request.Email.Trim().ToLowerInvariant()}";
+        if (throttle.IsLocked(throttleKey, out var retryAfter))
+            throw new TooManyAttemptsException(
+                $"Too many failed login attempts. Try again in {Math.Ceiling(retryAfter.TotalMinutes)} minute(s).",
+                retryAfter);
+
         // Users are tenant-scoped, but at login time there is no tenant context yet,
         // so we resolve across tenants by email (+ optional slug disambiguation) and
         // ignore the global query filter for this single lookup.
@@ -26,7 +34,11 @@ public class AuthService(
 
         var user = await query.FirstOrDefaultAsync(ct);
         if (user is null || !hasher.Verify(request.Password, user.PasswordHash))
+        {
+            throttle.RegisterFailure(throttleKey);
             throw new BusinessRuleException("Invalid email or password.");
+        }
+        throttle.Reset(throttleKey);
 
         var tenant = await db.Tenants.IgnoreQueryFilters()
             .Include(t => t.License)

@@ -28,6 +28,11 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             await WriteAsync(context, StatusCodes.Status409Conflict, ex.Message);
         }
+        catch (TooManyAttemptsException ex)
+        {
+            await WriteAsync(context, StatusCodes.Status429TooManyRequests, ex.Message,
+                retryAfterSeconds: (int)Math.Ceiling(ex.RetryAfter.TotalSeconds));
+        }
         catch (LicenseException ex)
         {
             await WriteAsync(context, StatusCodes.Status402PaymentRequired, ex.Message);
@@ -43,11 +48,14 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         }
     }
 
-    private static async Task WriteAsync(HttpContext context, int status, string message, object? extra = null)
+    private static async Task WriteAsync(HttpContext context, int status, string message, object? extra = null,
+        int? retryAfterSeconds = null)
     {
         if (context.Response.HasStarted) return;
-        context.Response.Clear();
+        context.Response.Clear(); // also clears headers: set new ones after this
         context.Response.StatusCode = status;
+        if (retryAfterSeconds is { } seconds)
+            context.Response.Headers.RetryAfter = seconds.ToString();
         context.Response.ContentType = "application/json";
 
         var payload = new Dictionary<string, object?> { ["status"] = status, ["error"] = message };

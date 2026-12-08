@@ -15,3 +15,9 @@ public sealed class ConflictException(string message) : DomainException(message)
 
 /// <summary>The tenant license is missing, expired or over its plan limit (402/403).</summary>
 public sealed class LicenseException(string message) : DomainException(message);
+
+/// <summary>Too many failed attempts; the caller must wait <see cref="RetryAfter"/> (429).</summary>
+public sealed class TooManyAttemptsException(string message, TimeSpan retryAfter) : DomainException(message)
+{
+    public TimeSpan RetryAfter { get; } = retryAfter;
+}

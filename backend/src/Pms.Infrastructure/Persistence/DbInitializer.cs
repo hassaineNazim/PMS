@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Pms.Application.Common;
 using Pms.Domain.Entities;
@@ -13,8 +15,30 @@ namespace Pms.Infrastructure.Persistence;
 public class DbInitializer(
     AppDbContext db,
     IPasswordHasher hasher,
+    IConfiguration config,
     ILogger<DbInitializer> logger)
 {
+    private const int MinimumAdminPasswordLength = 8;
+
+    /// <summary>
+    /// Password of the first admin: <c>Seed:AdminPassword</c> when set (admin123 in
+    /// appsettings.Development.json), otherwise a random one that is logged once —
+    /// never a well-known default on a real deployment.
+    /// </summary>
+    private (string Password, bool Generated) ResolveAdminPassword()
+    {
+        var configured = config["Seed:AdminPassword"];
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            if (configured.Length < MinimumAdminPasswordLength)
+                throw new InvalidOperationException(
+                    $"Seed:AdminPassword must be at least {MinimumAdminPasswordLength} characters.");
+            return (configured, false);
+        }
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+        return (RandomNumberGenerator.GetString(alphabet, 16), true);
+    }
+
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         if (db.Database.IsNpgsql())
@@ -105,11 +129,12 @@ public class DbInitializer(
         };
         db.Tenants.Add(tenant);
 
+        var (adminPassword, generated) = ResolveAdminPassword();
         db.Users.Add(new User
         {
             TenantId = tenant.Id,
             Email = "admin@demo.com",
-            PasswordHash = hasher.Hash("admin123"),
+            PasswordHash = hasher.Hash(adminPassword),
             FullName = "Administrateur Démo",
             Role = UserRole.Admin,
             IsActive = true
@@ -134,6 +159,11 @@ public class DbInitializer(
             new Staff { TenantId = tenant.Id, FirstName = "Sophie", LastName = "Bernard", Email = "sophie.bernard@hotel.dz", Role = StaffRole.Housekeeper, Department = "Étages", HireDate = new DateOnly(2022, 1, 10), Status = StaffStatus.Active });
 
         await db.SaveChangesAsync(ct);
-        logger.LogInformation("Demo tenant seeded (login: admin@demo.com / admin123, slug: demo).");
+        if (generated)
+            logger.LogWarning(
+                "Initial admin created: admin@demo.com, establishment 'demo'. Generated admin password: {Password} " +
+                "(shown only once - change it, or set Seed:AdminPassword before the first start).", adminPassword);
+        else
+            logger.LogInformation("Initial admin created: admin@demo.com, establishment 'demo' (password from Seed:AdminPassword).");
     }
 }

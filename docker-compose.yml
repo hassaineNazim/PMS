@@ -4,10 +4,10 @@ services:
     container_name: pms-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant - copiez .env.example en .env et renseignez-le}
       POSTGRES_DB: ${POSTGRES_DB:-pms}
-    ports:
-      - "5432:5432"
+    # No published port: the API reaches the DB on the internal compose network.
+    # To inspect it from the host, add a ports mapping in docker-compose.override.yml.
     volumes:
       - pms-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -26,11 +26,12 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-pms};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}"
-      Jwt__Secret: ${JWT_SECRET:-CHANGE_ME_super_secret_key_at_least_32_chars_long!!}
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-pms};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}"
+      Jwt__Secret: ${JWT_SECRET:?JWT_SECRET manquant - copiez .env.example en .env et renseignez-le}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Display__Provider: ${DISPLAY_PROVIDER:-none}
       Display__BaseUrl: ${DISPLAY_BASEURL:-http://localhost:8080/procentric/api}
-      Swagger__Enabled: "true"
+      Swagger__Enabled: ${SWAGGER_ENABLED:-false}
       Cors__Origins__0: "http://localhost:8090"
     ports:
       - "5080:8080"

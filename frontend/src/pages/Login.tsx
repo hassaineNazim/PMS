@@ -6,8 +6,9 @@ import { apiError } from '../api/client';
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('admin@demo.com');
-  const [password, setPassword] = useState('admin123');
+  // Demo credentials are only pre-filled in the Vite dev server, never in a build.
+  const [email, setEmail] = useState(import.meta.env.DEV ? 'admin@demo.com' : '');
+  const [password, setPassword] = useState(import.meta.env.DEV ? 'admin123' : '');
   const [tenantSlug, setTenantSlug] = useState('demo');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,9 @@ export default function Login() {
         <button className="btn" style={{ width: '100%', marginTop: 18 }} disabled={busy}>
           {busy ? 'Connexion…' : 'Se connecter'}
         </button>
-        <p className="hint">Démo : admin@demo.com / admin123 (établissement « demo »)</p>
+        {import.meta.env.DEV && (
+          <p className="hint">Démo : admin@demo.com / admin123 (établissement « demo »)</p>
+        )}
       </form>
     </div>
   );

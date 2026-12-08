@@ -23,6 +23,7 @@ public class PmsApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     {
         builder.UseSetting("ConnectionStrings:Default", _db.GetConnectionString());
         builder.UseSetting("Jwt:Secret", "integration_tests_secret_key_at_least_32_chars!!");
+        builder.UseSetting("Seed:AdminPassword", "admin123");
         builder.UseEnvironment("Production");
     }
 
