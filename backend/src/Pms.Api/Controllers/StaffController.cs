@@ -6,7 +6,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin,Manager")]
+[HasPermission(Permissions.StaffManage)]
 public class StaffController(IStaffService staff) : ControllerBase
 {
     [HttpGet]

@@ -24,7 +24,7 @@ a { color: inherit; text-decoration: none; }
 
 .layout { display: flex; min-height: 100vh; }
 .sidebar {
-  width: 230px; background: var(--surface); border-right: 1px solid var(--border);
+  width: 230px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
   display: flex; flex-direction: column; padding: 18px 0;
 }
 .sidebar .brand { font-size: 20px; font-weight: 700; padding: 0 22px 18px; color: #fff; }
@@ -37,7 +37,7 @@ a { color: inherit; text-decoration: none; }
 .sidebar .spacer { flex: 1; }
 .sidebar .user { padding: 14px 22px; border-top: 1px solid var(--border); font-size: 13px; }
 
-.main { flex: 1; display: flex; flex-direction: column; }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {
   height: 60px; border-bottom: 1px solid var(--border); display: flex; align-items: center;
   justify-content: space-between; padding: 0 26px; background: var(--surface);
@@ -100,3 +100,67 @@ label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px
 .login-card h1 { margin: 0 0 4px; }
 .login-card p.hint { color: var(--muted); font-size: 13px; margin-top: 18px; }
 .muted { color: var(--muted); }
+
+/* ------------------------------------------------------------ 5-star modules */
+.business-date { padding: 0 22px 12px; font-size: 12px; color: var(--muted); }
+.nav-section { padding: 14px 22px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); opacity: .8; }
+.lang-select { margin-top: 10px; padding: 6px 8px; font-size: 13px; }
+.lang-select.compact { width: auto; margin-top: 0; }
+.topbar-actions { display: flex; gap: 8px; align-items: center; }
+.modal.wide { width: min(980px, 95vw); }
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.tabs button { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.tabs button.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text); font-size: 13px; }
+.check input { width: auto; }
+.grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 900px) { .grid.cols-3 { grid-template-columns: 1fr; } }
+.scroll-x { overflow-x: auto; }
+table.dense th, table.dense td { padding: 6px 8px; font-size: 12px; text-align: center; }
+table.dense td.left, table.dense th.left { text-align: start; }
+.cell-ok { color: var(--green); font-weight: 600; }
+.cell-low { color: var(--amber); font-weight: 600; }
+.cell-none { color: var(--red); font-weight: 600; }
+.cell-flag { display: inline-block; font-size: 10px; padding: 1px 4px; border-radius: 4px; background: rgba(239,68,68,.15); color: var(--red); margin: 1px; }
+.cell-info { display: inline-block; font-size: 10px; padding: 1px 4px; border-radius: 4px; background: rgba(59,130,246,.15); color: var(--primary); margin: 1px; }
+.folio-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.folio-col h3 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.kv { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
+.kv.bold { font-weight: 700; }
+.notice { padding: 10px 12px; border-radius: 8px; background: rgba(59,130,246,.1); border: 1px solid rgba(59,130,246,.3); font-size: 13px; margin: 10px 0; }
+.notice.warn { background: rgba(245,158,11,.1); border-color: rgba(245,158,11,.35); }
+.notice.danger { background: rgba(239,68,68,.1); border-color: rgba(239,68,68,.35); }
+.matrix td, .matrix th { text-align: center; padding: 6px; font-size: 12px; }
+.matrix td:first-child, .matrix th:first-child { text-align: start; white-space: nowrap; }
+.matrix input { width: auto; }
+pre.payload { white-space: pre-wrap; word-break: break-all; font-size: 11px; background: var(--bg); padding: 8px; border-radius: 6px; max-height: 200px; overflow: auto; }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; font-size: 13px; }
+
+/* Public booking engine (light theme) */
+.book { min-height: 100vh; background: #f6f4ef; color: #1f2937; }
+.book header { background: #1f2937; color: #fff; padding: 22px 32px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.book header h1 { margin: 0; font-size: 24px; font-family: Georgia, 'Times New Roman', serif; letter-spacing: .02em; }
+.book header .sub { color: #d1d5db; font-size: 13px; margin-top: 4px; }
+.book main { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+.book .panel { background: #fff; border: 1px solid #e5e1d8; border-radius: 12px; padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.book input, .book select, .book textarea { background: #fff; color: #1f2937; border-color: #d6d3cb; }
+.book label { color: #4b5563; }
+.book .offer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #eee9df; }
+.book .offer:first-of-type { border-top: none; }
+.book .price { font-size: 20px; font-weight: 700; color: #1f2937; white-space: nowrap; }
+.book .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #ecfdf5; color: #047857; margin-inline-end: 6px; }
+.book .tag.nrf { background: #fef2f2; color: #b91c1c; }
+.book .btn { background: #a16207; }
+.book .btn:hover { background: #854d0e; }
+.book .btn.secondary { background: #e5e1d8; color: #1f2937; }
+.book .muted { color: #6b7280; }
+.book .error { color: #b91c1c; }
+
+/* Right-to-left (Arabic) */
+[dir='rtl'] th, [dir='rtl'] td { text-align: right; }
+[dir='rtl'] .sidebar { border-right: none; border-left: 1px solid var(--border); }
+[dir='rtl'] .sidebar nav a { border-left: none; border-right: 3px solid transparent; }
+[dir='rtl'] .sidebar nav a.active { border-right-color: var(--primary); }
+[dir='rtl'] body { font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, sans-serif; }
+[dir='rtl'] .recharts-wrapper { direction: ltr; }
+[dir='rtl'] pre.payload, [dir='rtl'] code { direction: ltr; text-align: left; }

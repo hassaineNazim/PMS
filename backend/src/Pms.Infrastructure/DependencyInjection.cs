@@ -3,7 +3,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pms.Application.Common;
 using Pms.Application.Integrations;
+using Pms.Application.Features.Channels;
 using Pms.Infrastructure.Integrations.Display;
+using Pms.Infrastructure.Integrations.Channels;
 using Pms.Infrastructure.Integrations.Notifications;
 using Pms.Infrastructure.Integrations.Pdf;
 using Pms.Infrastructure.MultiTenancy;
@@ -56,6 +58,12 @@ public static class DependencyInjection
         {
             services.AddScoped<IDisplayProvider, NullDisplayProvider>();
         }
+
+        // Channel manager: signed ARI pushes + periodic sync
+        services.AddHttpClient<IChannelPushClient, HttpChannelPushClient>(c => c.Timeout = TimeSpan.FromSeconds(20))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        if (config.GetValue("Channels:SyncEnabled", true))
+            services.AddHostedService<ChannelSyncService>();
 
         services.AddScoped<DbInitializer>();
 

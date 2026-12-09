@@ -6,6 +6,7 @@ import {
 import { api, apiError } from '../api/client';
 import type { DashboardStatsDto } from '../api/types';
 import { PageHeader, money } from '../components/ui';
+import { t } from '../i18n';
 
 const COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444'];
 
@@ -19,33 +20,33 @@ export default function Dashboard() {
       .catch((e) => setError(apiError(e)));
   }, []);
 
-  if (error) return (<><PageHeader title="Tableau de bord" /><div className="content error">{error}</div></>);
-  if (!data) return (<><PageHeader title="Tableau de bord" /><div className="content">Chargement…</div></>);
+  if (error) return (<><PageHeader title={t("Tableau de bord")} /><div className="content error">{error}</div></>);
+  if (!data) return (<><PageHeader title={t("Tableau de bord")} /><div className="content">{t("Chargement…")}</div></>);
 
   const roomsPie = [
-    { name: 'Disponibles', value: data.charts.roomsByStatus.available },
-    { name: 'Occupées', value: data.charts.roomsByStatus.occupied },
-    { name: 'À nettoyer', value: data.charts.roomsByStatus.dirty },
-    { name: 'Hors service', value: data.charts.roomsByStatus.outOfService },
+    { name: t('Disponibles'), value: data.charts.roomsByStatus.available },
+    { name: t('Occupées'), value: data.charts.roomsByStatus.occupied },
+    { name: t('À nettoyer'), value: data.charts.roomsByStatus.dirty },
+    { name: t('Hors service'), value: data.charts.roomsByStatus.outOfService },
   ];
 
   return (
     <>
-      <PageHeader title="Tableau de bord" />
+      <PageHeader title={t("Tableau de bord")} />
       <div className="content">
         <div className="grid cols-4">
-          <Stat label="Taux d'occupation" value={`${data.rooms.occupancyRate}%`} sub={`${data.rooms.occupied}/${data.rooms.total} chambres`} />
-          <Stat label="Revenu ce mois" value={money(data.revenue.thisMonth)}
-            sub={`${data.revenue.monthGrowth >= 0 ? '▲' : '▼'} ${Math.abs(data.revenue.monthGrowth)}% vs mois dernier`}
+          <Stat label={t("Taux d'occupation")} value={`${data.rooms.occupancyRate}%`} sub={`${data.rooms.occupied}/${data.rooms.total} ${t('chambres')}`} />
+          <Stat label={t("Revenu ce mois")} value={money(data.revenue.thisMonth)}
+            sub={`${data.revenue.monthGrowth >= 0 ? '▲' : '▼'} ${Math.abs(data.revenue.monthGrowth)}% ${t('vs mois dernier')}`}
             up={data.revenue.monthGrowth >= 0} />
-          <Stat label="Réservations actives" value={String(data.reservations.confirmed + data.reservations.checkedIn)}
-            sub={`${data.reservations.checkedIn} arrivées en cours`} />
-          <Stat label="Clients" value={String(data.guests.total)} sub={`${data.revenue.invoiceCount} factures émises`} />
+          <Stat label={t("Réservations actives")} value={String(data.reservations.confirmed + data.reservations.checkedIn)}
+            sub={`${data.reservations.checkedIn} ${t('arrivées en cours')}`} />
+          <Stat label={t("Clients")} value={String(data.guests.total)} sub={`${data.revenue.invoiceCount} ${t('factures émises')}`} />
         </div>
 
         <div className="grid cols-2" style={{ marginTop: 16 }}>
           <div className="card">
-            <h3>Revenu (14 jours)</h3>
+            <h3>{t("Revenu (14 jours)")}</h3>
             <ResponsiveContainer width="100%" height={240}>
               <AreaChart data={data.charts.revenueByDay}>
                 <defs>
@@ -64,7 +65,7 @@ export default function Dashboard() {
           </div>
 
           <div className="card">
-            <h3>Occupation (%)</h3>
+            <h3>{t("Occupation (%)")}</h3>
             <ResponsiveContainer width="100%" height={240}>
               <LineChart data={data.charts.occupancyByDay}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
@@ -77,7 +78,7 @@ export default function Dashboard() {
           </div>
 
           <div className="card">
-            <h3>Réservations / jour</h3>
+            <h3>{t("Réservations / jour")}</h3>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={data.charts.reservationsByDay}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
@@ -90,7 +91,7 @@ export default function Dashboard() {
           </div>
 
           <div className="card">
-            <h3>Répartition des chambres</h3>
+            <h3>{t("Répartition des chambres")}</h3>
             <ResponsiveContainer width="100%" height={240}>
               <PieChart>
                 <Pie data={roomsPie} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={85} label>

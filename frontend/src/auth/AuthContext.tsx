@@ -7,6 +7,9 @@ interface AuthState {
   loading: boolean;
   login: (email: string, password: string, tenantSlug?: string) => Promise<void>;
   logout: () => void;
+  /** True when the user's role grants the permission (see backend Permissions). */
+  can: (permission: string) => boolean;
+  refresh: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -15,17 +18,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [loading, setLoading] = useState(true);
 
+  async function refresh() {
+    const res = await api.get<UserDto>('/auth/me');
+    setUser(res.data);
+  }
+
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
+    if (!getToken()) {
       setLoading(false);
       return;
     }
-    api
-      .get<UserDto>('/auth/me')
-      .then((res) => setUser(res.data))
-      .catch(() => setToken(null))
-      .finally(() => setLoading(false));
+    refresh().catch(() => setToken(null)).finally(() => setLoading(false));
   }, []);
 
   async function login(email: string, password: string, tenantSlug?: string) {
@@ -40,8 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.location.href = '/login';
   }
 
+  const can = (permission: string) => !!user?.permissions?.includes(permission);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, can, refresh }}>
       {children}
     </AuthContext.Provider>
   );

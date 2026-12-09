@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Pms.Application.Common;
+using Pms.Application.Features.Billing;
 using Pms.Application.Integrations;
 using Pms.Domain.Entities;
 using Pms.Domain.Enums;
@@ -11,7 +12,9 @@ namespace Pms.Application.Features.CheckIn;
 
 /// <summary>
 /// Orchestrates the check-in flow atomically:
-///   reservation -> CheckedIn, room -> Occupied, invoice created, audit logged.
+///   reservation -> CheckedIn, room -> Occupied, one invoice per folio, audit logged.
+/// Check-out requires every folio to be settled; a folio paid by a company account
+/// with deferred billing is transferred to its receivables instead.
 /// The in-room display (IPTV) push is best-effort: a failure is logged to the
 /// audit trail but never rolls back the check-in.
 /// </summary>
@@ -19,6 +22,7 @@ public class CheckInService(
     IApplicationDbContext db,
     ICurrentTenant tenant,
     IDisplayProvider display,
+    IFolioService folio,
     ILogger<CheckInService> logger) : ICheckInService
 {
     public async Task<CheckInResult> CheckInAsync(Guid reservationId, CheckInRequest request, CancellationToken ct = default)
@@ -38,9 +42,10 @@ public class CheckInService(
         if (room.Status == RoomStatus.Occupied)
             throw new ConflictException("The room is already occupied.");
 
-        var tenantEntity = await db.Tenants.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.Id == reservation.TenantId, ct)
-            ?? throw new NotFoundException(nameof(Tenant), reservation.TenantId);
+        var tenantEntity = await db.TenantAsync(reservation.TenantId, ct);
+        if (reservation.CheckIn > tenantEntity.BusinessDate)
+            throw new BusinessRuleException(
+                $"Arrival is planned on {reservation.CheckIn:yyyy-MM-dd}; the business day is {tenantEntity.BusinessDate:yyyy-MM-dd}. Change the arrival date for an early check-in.");
 
         Invoice invoice = null!;
         await db.ExecuteInTransactionAsync(async token =>
@@ -51,21 +56,17 @@ public class CheckInService(
             room.Status = RoomStatus.Occupied;
             room.UpdatedAt = DateTimeOffset.UtcNow;
 
-            invoice = await BuildInvoiceAsync(reservation, room, tenantEntity, token);
-            db.Invoices.Add(invoice);
-
-            AddAudit("check_in", "reservation", reservation.Id, new
-            {
-                guest = reservation.Guest?.FullName,
-                room = room.Number
-            }, true);
-            AddAudit("invoice_created", "invoice", invoice.Id, new
-            {
-                invoice.Number,
-                invoice.Total
-            }, true);
-
+            db.Audit(tenant.TenantId, "check_in", "reservation", reservation.Id,
+                new { guest = reservation.Guest?.FullName, room = room.Number });
             await db.SaveChangesAsync(token);
+
+            await folio.IssueInvoicesAsync(reservation.Id, token);
+            await folio.RefreshInvoiceAsync(reservation.Id, token);
+
+            // The invoice returned is the one carrying the stay.
+            var folios = await folio.EnsureFoliosAsync(reservation.Id, token);
+            var stayFolio = reservation.RoomFolioId ?? folios.First(f => f.IsMain).Id;
+            invoice = await db.Invoices.FirstAsync(i => i.ReservationId == reservation.Id && i.FolioId == stayFolio, token);
         }, ct);
 
         // Best-effort IPTV / signage push (outside the transaction).
@@ -95,20 +96,28 @@ public class CheckInService(
         if (reservation.Status != ReservationStatus.CheckedIn)
             throw new BusinessRuleException($"Cannot check out a reservation with status {reservation.Status}.");
 
+        // Every folio must be settled; account folios go to the receivables.
+        var bill = await folio.GetAsync(reservationId, ct);
+        var unpaid = bill.Folios.Where(f => f.BalanceDue > 0 && f.TransferredToAccountAt == null).ToList();
+        foreach (var window in unpaid.Where(f => f.Payer == FolioPayer.Account))
+            await folio.TransferToAccountAsync(window.Id, ct);
+        var guestDue = unpaid.Where(f => f.Payer == FolioPayer.Guest).ToList();
+        if (guestDue.Count > 0)
+            throw new BusinessRuleException("Outstanding balance: " + string.Join(", ",
+                guestDue.Select(f => $"folio {f.Number} ({f.Name}) {f.BalanceDue:N2} {bill.Currency}")) +
+                ". Settle it before check-out.");
+
         var room = reservation.Room!;
         await db.ExecuteInTransactionAsync(async token =>
         {
             reservation.Status = ReservationStatus.CheckedOut;
             reservation.UpdatedAt = DateTimeOffset.UtcNow;
             room.Status = RoomStatus.Dirty; // needs housekeeping before re-letting
+            room.HousekeepingStatus = HousekeepingStatus.Dirty;
             room.UpdatedAt = DateTimeOffset.UtcNow;
 
-            AddAudit("check_out", "reservation", reservation.Id, new
-            {
-                guest = reservation.Guest?.FullName,
-                room = room.Number
-            }, true);
-
+            db.Audit(tenant.TenantId, "check_out", "reservation", reservation.Id,
+                new { guest = reservation.Guest?.FullName, room = room.Number });
             await db.SaveChangesAsync(token);
         }, ct);
 
@@ -126,44 +135,7 @@ public class CheckInService(
         return new CheckOutResult(reservation.Id, reservation.Guest?.FullName ?? string.Empty, room.Number, cleared);
     }
 
-    private async Task<Invoice> BuildInvoiceAsync(Reservation reservation, Room room, Tenant tenant, CancellationToken ct)
-    {
-        // Serialise numbering per tenant (we are inside the check-in transaction),
-        // then continue from the highest number already issued this year. Numbers
-        // are zero-padded, so the lexical maximum is the numeric maximum.
-        await db.LockInvoiceNumberingAsync(reservation.TenantId, ct);
-        var year = DateTime.UtcNow.Year;
-        var prefix = $"INV-{year}-";
-        var last = await db.Invoices
-            .Where(i => i.Number.StartsWith(prefix))
-            .OrderByDescending(i => i.Number)
-            .Select(i => i.Number)
-            .FirstOrDefaultAsync(ct);
-        var next = last is not null && int.TryParse(last[prefix.Length..], out var n) ? n + 1 : 1;
-        var number = $"{prefix}{next:D5}";
-
-        var invoice = new Invoice
-        {
-            TenantId = reservation.TenantId,
-            Number = number,
-            ReservationId = reservation.Id,
-            GuestId = reservation.GuestId,
-            RoomId = reservation.RoomId,
-            CheckIn = reservation.CheckIn,
-            CheckOut = reservation.CheckOut,
-            Nights = reservation.Nights,
-            PricePerNight = room.PricePerNight,
-            RoomSubtotal = reservation.TotalAmount,        // seasonal-aware room charge
-            MealPlanSubtotal = reservation.MealPlanTotal,  // board / pension
-            TaxRate = tenant.DefaultTaxRate,
-            Currency = tenant.Currency,
-            Status = InvoiceStatus.Pending
-        };
-        invoice.Recalculate();
-        return invoice;
-    }
-
-    private async Task<DisplayResult> TryNotifyDisplayAsync(Reservation reservation, Room room, Tenant tenant, CancellationToken ct)
+    private async Task<DisplayResult> TryNotifyDisplayAsync(Reservation reservation, Room room, Tenant tenantEntity, CancellationToken ct)
     {
         try
         {
@@ -172,9 +144,9 @@ public class CheckInService(
                 room.Number,
                 reservation.CheckOut,
                 reservation.Guest?.Language ?? "en",
-                tenant.Name);
+                tenantEntity.Name);
             var result = await display.ShowWelcomeAsync(info, ct);
-            AddAudit("display_notification", "reservation", reservation.Id, result, result.Success,
+            db.Audit(tenant.TenantId, "display_notification", "reservation", reservation.Id, result, result.Success,
                 result.Success ? null : result.Error);
             await db.SaveChangesAsync(ct);
             return result;
@@ -182,24 +154,10 @@ public class CheckInService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Display welcome push failed for reservation {Id}", reservation.Id);
-            AddAudit("display_notification", "reservation", reservation.Id,
+            db.Audit(tenant.TenantId, "display_notification", "reservation", reservation.Id,
                 new { error = ex.Message }, false, ex.Message);
             await db.SaveChangesAsync(ct);
             return DisplayResult.Fail(display.Name, ex.Message);
         }
-    }
-
-    private void AddAudit(string action, string entityType, Guid entityId, object details, bool success, string? error = null)
-    {
-        db.AuditLogs.Add(new AuditLog
-        {
-            TenantId = tenant.TenantId,
-            Action = action,
-            EntityType = entityType,
-            EntityId = entityId,
-            Details = JsonSerializer.Serialize(details),
-            Success = success,
-            ErrorMessage = error
-        });
     }
 }

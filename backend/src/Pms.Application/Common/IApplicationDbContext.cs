@@ -24,8 +24,28 @@ public interface IApplicationDbContext
     DbSet<CashSession> CashSessions { get; }
     DbSet<Charge> Charges { get; }
     DbSet<RatePeriod> RatePeriods { get; }
+    DbSet<RatePlan> RatePlans { get; }
+    DbSet<RateRestriction> RateRestrictions { get; }
+    DbSet<CompanyAccount> CompanyAccounts { get; }
+    DbSet<Folio> Folios { get; }
+    DbSet<GroupBlock> GroupBlocks { get; }
+    DbSet<GroupBlockLine> GroupBlockLines { get; }
+    DbSet<NightAudit> NightAudits { get; }
+    DbSet<RolePermissionSet> RolePermissionSets { get; }
+    DbSet<Channel> Channels { get; }
+    DbSet<ChannelMapping> ChannelMappings { get; }
+    DbSet<ChannelMessage> ChannelMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Forgets the unsaved changes of a failed unit of work (added rows dropped, edits reverted).</summary>
+    void DiscardPendingChanges();
+
+    /// <summary>
+    /// Takes a named lock held until the current transaction ends (serialises
+    /// inventory checks, night audits…). Must be called inside a transaction.
+    /// </summary>
+    Task LockAsync(string key, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs <paramref name="operation"/> inside a database transaction that is

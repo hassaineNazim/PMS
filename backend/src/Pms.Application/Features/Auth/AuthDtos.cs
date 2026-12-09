@@ -9,9 +9,13 @@ public record AuthResponse(
     DateTimeOffset ExpiresAt,
     UserDto User);
 
+/// <param name="Permissions">Effective permissions of the user's role in the establishment.</param>
 public record UserDto(
     Guid Id,
     Guid TenantId,
     string Email,
     string FullName,
-    UserRole Role);
+    UserRole Role,
+    IReadOnlyList<string>? Permissions = null,
+    string? TenantName = null,
+    DateOnly? BusinessDate = null);

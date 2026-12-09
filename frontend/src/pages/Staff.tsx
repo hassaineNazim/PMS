@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
 import { api, apiError } from '../api/client';
 import type { StaffDto, StaffRole, StaffStatus } from '../api/types';
-import { PageHeader, Modal, Badge } from '../components/ui';
+import { PageHeader, Modal, Badge, label } from '../components/ui';
+import { t } from '../i18n';
 
 const ROLES: StaffRole[] = ['Manager', 'Receptionist', 'Housekeeper', 'Maintenance', 'Security', 'Other'];
 const STATUSES: StaffStatus[] = ['Active', 'Inactive', 'OnLeave'];
@@ -19,28 +20,28 @@ export default function Staff() {
   useEffect(load, []);
 
   async function remove(id: string) {
-    if (!confirm('Supprimer cet employé ?')) return;
+    if (!confirm(t("Supprimer cet employé ?"))) return;
     try { await api.delete(`/staff/${id}`); load(); } catch (e) { alert(apiError(e)); }
   }
 
   return (
     <>
-      <PageHeader title="Personnel">
-        <button className="btn" onClick={() => setCreating(true)}>+ Nouvel employé</button>
+      <PageHeader title={t("Personnel")}>
+        <button className="btn" onClick={() => setCreating(true)}>{t("+ Nouvel employé")}</button>
       </PageHeader>
       <div className="content">
         {error && <div className="error">{error}</div>}
         <div className="card">
           <table>
-            <thead><tr><th>Nom</th><th>Rôle</th><th>Département</th><th>Embauche</th><th>Statut</th><th></th></tr></thead>
+            <thead><tr><th>{t("Nom")}</th><th>{t("Rôle")}</th><th>{t("Département")}</th><th>{t("Embauche")}</th><th>{t("Statut")}</th><th></th></tr></thead>
             <tbody>
               {items.map((s) => (
                 <tr key={s.id}>
                   <td>{s.fullName}</td><td>{s.role}</td><td>{s.department ?? '—'}</td>
                   <td>{s.hireDate}</td><td><Badge value={s.status} /></td>
                   <td style={{ textAlign: 'right' }}>
-                    <button className="btn secondary small" onClick={() => setEditing(s)}>Modifier</button>{' '}
-                    <button className="btn danger small" onClick={() => remove(s.id)}>Suppr.</button>
+                    <button className="btn secondary small" onClick={() => setEditing(s)}>{t("Modifier")}</button>{' '}
+                    <button className="btn danger small" onClick={() => remove(s.id)}>{t("Suppr.")}</button>
                   </td>
                 </tr>
               ))}
@@ -74,24 +75,24 @@ function StaffForm({ staff, onClose, onSaved }: { staff: StaffDto | null; onClos
   }
 
   return (
-    <Modal title={staff ? staff.fullName : 'Nouvel employé'} onClose={onClose}>
+    <Modal title={staff ? staff.fullName : t('Nouvel employé')} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="row">
-          <div><label>Prénom</label><input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required /></div>
-          <div><label>Nom</label><input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required /></div>
+          <div><label>{t("Prénom")}</label><input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required /></div>
+          <div><label>{t("Nom")}</label><input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required /></div>
         </div>
-        <label>Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <label>{t("Email")}</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <div className="row">
-          <div><label>Rôle</label><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></div>
-          <div><label>Statut</label><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StaffStatus })}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
+          <div><label>{t("Rôle")}</label><select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}>{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></div>
+          <div><label>{t("Statut")}</label><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StaffStatus })}>{STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}</select></div>
         </div>
         <div className="row">
-          <div><label>Département</label><input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></div>
-          <div><label>Date d'embauche</label><input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></div>
+          <div><label>{t("Département")}</label><input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></div>
+          <div><label>{t("Date d'embauche")}</label><input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></div>
         </div>
         {error && <div className="error">{error}</div>}
         <div style={{ marginTop: 18, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-          <button type="button" className="btn secondary" onClick={onClose}>Annuler</button>
+          <button type="button" className="btn secondary" onClick={onClose}>{t("Annuler")}</button>
           <button className="btn" disabled={busy}>{busy ? '…' : 'Enregistrer'}</button>
         </div>
       </form>

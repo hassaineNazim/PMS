@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { api, apiError } from '../api/client';
 import type { MainCouranteEntryDto } from '../api/types';
 import { PageHeader, Badge } from '../components/ui';
+import { t } from '../i18n';
 
 export default function Reports() {
   const [date, setDate] = useState(dayjs().format('YYYY-MM-DD'));
@@ -26,28 +27,28 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title="Rapports" />
+      <PageHeader title={t("Rapports")} />
       <div className="content">
         {error && <div className="error">{error}</div>}
         <div className="toolbar">
           <div className="row" style={{ alignItems: 'flex-end', maxWidth: 280 }}>
-            <div><label>Date (main courante)</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div><label>{t("Date (main courante)")}</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn secondary" onClick={() => downloadCsv('/reports/reservations.csv', 'reservations.csv')}>Export réservations (CSV)</button>
-            <button className="btn secondary" onClick={() => downloadCsv('/reports/revenue.csv', 'revenue.csv')}>Export CA (CSV)</button>
+            <button className="btn secondary" onClick={() => downloadCsv('/reports/reservations.csv', 'reservations.csv')}>{t("Export réservations (CSV)")}</button>
+            <button className="btn secondary" onClick={() => downloadCsv('/reports/revenue.csv', 'revenue.csv')}>{t("Export CA (CSV)")}</button>
           </div>
         </div>
 
         <div className="card">
-          <h3>Main courante — {date}</h3>
+          <h3>{t('Main courante')} — {date}</h3>
           <table>
-            <thead><tr><th>Mouvement</th><th>Client</th><th>Chambre</th><th>Arrivée</th><th>Départ</th><th>Statut</th></tr></thead>
+            <thead><tr><th>{t("Mouvement")}</th><th>{t("Client")}</th><th>{t("Chambre")}</th><th>{t("Arrivée")}</th><th>{t("Départ")}</th><th>{t("Statut")}</th></tr></thead>
             <tbody>
-              {entries.length === 0 && <tr><td colSpan={6} className="muted">Aucun mouvement ce jour.</td></tr>}
+              {entries.length === 0 && <tr><td colSpan={6} className="muted">{t("Aucun mouvement ce jour.")}</td></tr>}
               {entries.map((e, i) => (
                 <tr key={i}>
-                  <td><Badge value={e.movement === 'Arrivée' ? 'Confirmed' : 'CheckedOut'} />{' '}{e.movement}</td>
+                  <td><Badge value={e.movement === 'Arrivée' ? 'Confirmed' : 'CheckedOut'} />{' '}{t(e.movement)}</td>
                   <td>{e.guestName}</td><td>{e.roomNumber}</td><td>{e.checkIn}</td><td>{e.checkOut}</td>
                   <td><Badge value={e.status} /></td>
                 </tr>

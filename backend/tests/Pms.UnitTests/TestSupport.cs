@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Pms.Application.Common;
 using Pms.Infrastructure.Persistence;
 
@@ -21,6 +22,8 @@ public static class InMemoryDb
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseInMemoryDatabase($"pms-tests-{Guid.NewGuid()}")
             .EnableSensitiveDataLogging()
+            // The services wrap their work in transactions; the in-memory store just ignores them.
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
         return new AppDbContext(options, new TestTenant(tenantId));
     }

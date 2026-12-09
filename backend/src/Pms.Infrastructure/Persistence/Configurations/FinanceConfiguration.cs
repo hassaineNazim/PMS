@@ -22,6 +22,8 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         b.HasIndex(p => new { p.TenantId, p.PaidAt });
         b.HasIndex(p => p.ReservationId);
         b.HasIndex(p => p.CashSessionId);
+        b.HasIndex(p => p.FolioId);
+        b.HasIndex(p => new { p.TenantId, p.BusinessDate });
     }
 }
 
@@ -55,6 +57,8 @@ public class ChargeConfiguration : IEntityTypeConfiguration<Charge>
         b.HasOne(c => c.Reservation).WithMany().HasForeignKey(c => c.ReservationId)
             .OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(c => c.ReservationId);
+        b.HasIndex(c => c.FolioId);
+        b.HasIndex(c => new { c.TenantId, c.BusinessDate });
     }
 }
 

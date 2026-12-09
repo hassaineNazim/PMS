@@ -52,6 +52,28 @@ public class Tenant : Entity
     public decimal HalfBoardSupplement { get; set; }
     public decimal FullBoardSupplement { get; set; }
 
+    // ---- Operations ----
+    /// <summary>Open hotel business day; moved forward by the night audit.</summary>
+    public DateOnly BusinessDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+
+    /// <summary>IANA time zone of the establishment (deadlines, "today").</summary>
+    public string TimeZoneId { get; set; } = "Africa/Algiers";
+
+    public TimeOnly CheckInTime { get; set; } = new(14, 0);
+    public TimeOnly CheckOutTime { get; set; } = new(12, 0);
+
+    /// <summary>The public booking engine accepts reservations.</summary>
+    public bool BookingEngineEnabled { get; set; } = true;
+
+    /// <summary>Current local date-time of the establishment.</summary>
+    public DateTime LocalNow(DateTimeOffset utcNow)
+    {
+        TimeZoneInfo zone;
+        try { zone = TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId); }
+        catch (Exception) { zone = TimeZoneInfo.CreateCustomTimeZone("UTC+1", TimeSpan.FromHours(1), "UTC+1", "UTC+1"); }
+        return TimeZoneInfo.ConvertTime(utcNow, zone).DateTime;
+    }
+
     // Navigation
     public License? License { get; set; }
 

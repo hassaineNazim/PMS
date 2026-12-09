@@ -6,7 +6,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/cash")]
-[Authorize(Roles = "Admin,Manager,Receptionist")]
+[HasPermission(Permissions.CashUse)]
 public class CashRegisterController(ICashRegisterService cash) : ControllerBase
 {
     [HttpGet("current")]

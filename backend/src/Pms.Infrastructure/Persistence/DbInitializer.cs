@@ -46,6 +46,7 @@ public class DbInitializer(
             logger.LogInformation("Applying database migrations…");
             await db.Database.MigrateAsync(ct);
             await EnsureNoDoubleBookingConstraintAsync(ct);
+            await EnsureAppendOnlyAuditLogAsync(ct);
         }
         else
         {
@@ -53,6 +54,100 @@ public class DbInitializer(
         }
 
         await SeedDemoTenantAsync(ct);
+        await SeedHotelOperationsDemoAsync(ct);
+    }
+
+    /// <summary>
+    /// The audit trail is append-only at the database level too: a trigger rejects any
+    /// UPDATE or DELETE on audit_logs, whoever runs it. Idempotent.
+    /// </summary>
+    private async Task EnsureAppendOnlyAuditLogAsync(CancellationToken ct)
+    {
+        const string sql = """
+            CREATE OR REPLACE FUNCTION audit_logs_append_only() RETURNS trigger AS $$
+            BEGIN
+                RAISE EXCEPTION 'audit_logs is append-only (% refused)', TG_OP;
+            END $$ LANGUAGE plpgsql;
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'audit_logs_no_update_delete') THEN
+                    CREATE TRIGGER audit_logs_no_update_delete
+                        BEFORE UPDATE OR DELETE ON audit_logs
+                        FOR EACH ROW EXECUTE FUNCTION audit_logs_append_only();
+                END IF;
+            END $$;
+            """;
+        await db.Database.ExecuteSqlRawAsync(sql, ct);
+    }
+
+    /// <summary>
+    /// Demo rate plans, a company, an agency and a channel for the demo establishment,
+    /// added once (also on databases created before these modules existed).
+    /// </summary>
+    private async Task SeedHotelOperationsDemoAsync(CancellationToken ct)
+    {
+        var tenant = await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Slug == "demo", ct);
+        if (tenant is null || await db.RatePlans.IgnoreQueryFilters().AnyAsync(p => p.TenantId == tenant.Id, ct))
+            return;
+
+        logger.LogInformation("Seeding demo rate plans, accounts and channel…");
+        var company = new CompanyAccount
+        {
+            TenantId = tenant.Id, Code = "EXEMPLE", Name = "Société Exemple SPA", Type = AccountType.Company,
+            ContactName = "Service achats", Email = "achats@exemple.dz", City = "Alger", Country = "Algérie",
+            TaxId = "000016009876543", AllowDirectBilling = true, CreditLimit = 500000m, PaymentTermsDays = 30
+        };
+        var agency = new CompanyAccount
+        {
+            TenantId = tenant.Id, Code = "VOYDEMO", Name = "Voyages Démo", Type = AccountType.TravelAgency,
+            Email = "resa@voyages-demo.dz", City = "Oran", Country = "Algérie", CommissionPercent = 10m,
+            AllowDirectBilling = true, PaymentTermsDays = 15
+        };
+        db.CompanyAccounts.AddRange(company, agency);
+
+        var bar = new RatePlan
+        {
+            TenantId = tenant.Id, Code = "BAR", Name = "Tarif public flexible", Kind = RatePlanKind.Public,
+            Description = "Annulation gratuite jusqu'à 24 h avant l'arrivée.",
+            CancellationDeadlineHours = 24, CancellationPenalty = StayAmountRule.FirstNight,
+            NoShowPenalty = StayAmountRule.FirstNight
+        };
+        var nrf = new RatePlan
+        {
+            TenantId = tenant.Id, Code = "NRF", Name = "Non remboursable -10 %", Kind = RatePlanKind.NonRefundable,
+            Description = "Prépayé, non annulable, non modifiable.", PriceAdjustmentPercent = -10m, RequiresGuarantee = true,
+            CancellationPenalty = StayAmountRule.FullStay, NoShowPenalty = StayAmountRule.FullStay,
+            DepositRule = StayAmountRule.FullStay, DepositDueDays = 0
+        };
+        var bb = new RatePlan
+        {
+            TenantId = tenant.Id, Code = "BB", Name = "Chambre + petit-déjeuner", Kind = RatePlanKind.Package,
+            Description = "Petit-déjeuner buffet inclus.", PriceAdjustmentPercent = 8m,
+            IncludedMealPlan = MealPlan.BedAndBreakfast, CancellationDeadlineHours = 48,
+            CancellationPenalty = StayAmountRule.FirstNight, NoShowPenalty = StayAmountRule.FirstNight, MinNights = 2
+        };
+        var corp = new RatePlan
+        {
+            TenantId = tenant.Id, Code = "CORP-EX", Name = "Tarif négocié Société Exemple", Kind = RatePlanKind.Corporate,
+            PriceAdjustmentPercent = -15m, IsPublic = false, CompanyAccountId = company.Id,
+            CancellationDeadlineHours = 18, CancellationPenalty = StayAmountRule.FirstNight,
+            NoShowPenalty = StayAmountRule.FirstNight
+        };
+        db.RatePlans.AddRange(bar, nrf, bb, corp);
+
+        var channel = new Channel
+        {
+            TenantId = tenant.Id, Code = "OTA", Name = "OTA Démo", CommissionPercent = 15m,
+            Secret = HotelData.RandomSecret()
+        };
+        channel.Mappings.AddRange(
+        [
+            new ChannelMapping { TenantId = tenant.Id, ChannelId = channel.Id, RoomType = RoomType.Double, RatePlanId = bar.Id, ExternalRoomCode = "DBL", ExternalRateCode = "BAR" },
+            new ChannelMapping { TenantId = tenant.Id, ChannelId = channel.Id, RoomType = RoomType.Double, RatePlanId = nrf.Id, ExternalRoomCode = "DBL", ExternalRateCode = "NRF" },
+            new ChannelMapping { TenantId = tenant.Id, ChannelId = channel.Id, RoomType = RoomType.Suite, RatePlanId = bar.Id, ExternalRoomCode = "STE", ExternalRateCode = "BAR" }
+        ]);
+        db.Channels.Add(channel);
+        await db.SaveChangesAsync(ct);
     }
 
     /// <summary>

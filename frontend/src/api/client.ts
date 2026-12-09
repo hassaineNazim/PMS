@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { t, getLang } from '../i18n';
 
 const TOKEN_KEY = 'pms_token';
 
@@ -18,6 +19,7 @@ export function getToken(): string | null {
 api.interceptors.request.use((config) => {
   const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  config.headers['Accept-Language'] = getLang();
   return config;
 });
 
@@ -36,5 +38,5 @@ export function apiError(e: unknown): string {
   if (axios.isAxiosError(e)) {
     return e.response?.data?.error ?? e.response?.data?.title ?? e.message;
   }
-  return 'Une erreur est survenue';
+  return t('Une erreur est survenue');
 }

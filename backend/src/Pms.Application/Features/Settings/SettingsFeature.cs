@@ -5,12 +5,16 @@ using Pms.Domain.Exceptions;
 
 namespace Pms.Application.Features.Settings;
 
+/// <param name="BusinessDate">Read-only: moved by the night audit.</param>
+/// <param name="Slug">Read-only: address of the public booking engine (/book/{slug}).</param>
 public record TenantSettingsDto(
     string Name, string LegalName, string? Address, string? City, string? Country,
     string? Phone, string? ContactEmail, string Currency, decimal DefaultTaxRate,
     string? TaxId, string? StatId, string? TradeRegister, string? TaxArticle,
     bool FiscalStampEnabled, decimal FiscalStampRate, decimal FiscalStampMinimum,
-    decimal BreakfastSupplement, decimal HalfBoardSupplement, decimal FullBoardSupplement);
+    decimal BreakfastSupplement, decimal HalfBoardSupplement, decimal FullBoardSupplement,
+    string? TimeZoneId = null, TimeOnly? CheckInTime = null, TimeOnly? CheckOutTime = null,
+    bool? BookingEngineEnabled = null, DateOnly? BusinessDate = null, string? Slug = null);
 
 public interface ISettingsService
 {
@@ -33,6 +37,15 @@ public class SettingsService(IApplicationDbContext db, ICurrentTenant tenant) : 
         t.FiscalStampMinimum = d.FiscalStampMinimum;
         t.BreakfastSupplement = d.BreakfastSupplement; t.HalfBoardSupplement = d.HalfBoardSupplement;
         t.FullBoardSupplement = d.FullBoardSupplement;
+        if (!string.IsNullOrWhiteSpace(d.TimeZoneId))
+        {
+            try { TimeZoneInfo.FindSystemTimeZoneById(d.TimeZoneId.Trim()); }
+            catch (Exception) { throw new BusinessRuleException($"Unknown time zone '{d.TimeZoneId}'."); }
+            t.TimeZoneId = d.TimeZoneId.Trim();
+        }
+        if (d.CheckInTime is TimeOnly ci) t.CheckInTime = ci;
+        if (d.CheckOutTime is TimeOnly co) t.CheckOutTime = co;
+        if (d.BookingEngineEnabled is bool be) t.BookingEngineEnabled = be;
         t.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         return Map(t);
@@ -45,5 +58,6 @@ public class SettingsService(IApplicationDbContext db, ICurrentTenant tenant) : 
     private static TenantSettingsDto Map(Tenant t) => new(
         t.Name, t.LegalName, t.Address, t.City, t.Country, t.Phone, t.ContactEmail, t.Currency, t.DefaultTaxRate,
         t.TaxId, t.StatId, t.TradeRegister, t.TaxArticle, t.FiscalStampEnabled, t.FiscalStampRate, t.FiscalStampMinimum,
-        t.BreakfastSupplement, t.HalfBoardSupplement, t.FullBoardSupplement);
+        t.BreakfastSupplement, t.HalfBoardSupplement, t.FullBoardSupplement,
+        t.TimeZoneId, t.CheckInTime, t.CheckOutTime, t.BookingEngineEnabled, t.BusinessDate, t.Slug);
 }

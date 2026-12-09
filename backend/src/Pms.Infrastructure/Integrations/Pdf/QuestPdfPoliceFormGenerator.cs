@@ -20,7 +20,7 @@ public class QuestPdfPoliceFormGenerator : IPoliceFormGenerator
             {
                 page.Size(PageSizes.A4);
                 page.Margin(40);
-                page.DefaultTextStyle(t => t.FontSize(11));
+                page.DefaultTextStyle(t => t.FontSize(11).FontFamily(Fonts.Lato, "DejaVu Sans"));
 
                 page.Header().Column(col =>
                 {

@@ -44,6 +44,8 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.Property(a => a.Action).IsRequired().HasMaxLength(100);
         b.Property(a => a.EntityType).HasMaxLength(50);
         b.Property(a => a.Details).HasColumnType("jsonb");
+        b.Property(a => a.UserName).HasMaxLength(255);
         b.HasIndex(a => new { a.TenantId, a.CreatedAt });
+        b.HasIndex(a => new { a.TenantId, a.EntityType, a.EntityId });
     }
 }

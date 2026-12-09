@@ -22,5 +22,11 @@ public class Charge : TenantEntity
     public Guid? CreatedByUserId { get; set; }
     public DateTimeOffset PostedAt { get; set; } = DateTimeOffset.UtcNow;
 
+    /// <summary>Folio of the stay the charge sits on (null = main folio).</summary>
+    public Guid? FolioId { get; set; }
+
+    /// <summary>Hotel business day the charge belongs to (locked once the day is closed).</summary>
+    public DateOnly BusinessDate { get; set; }
+
     public void Recalculate() => Total = decimal.Round(Quantity * UnitPrice, 2);
 }

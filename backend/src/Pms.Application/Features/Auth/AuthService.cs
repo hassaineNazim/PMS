@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Pms.Application.Common;
+using Pms.Application.Security;
+using Pms.Domain.Entities;
 using Pms.Domain.Exceptions;
 
 namespace Pms.Application.Features.Auth;
@@ -9,6 +11,8 @@ public class AuthService(
     IPasswordHasher hasher,
     IJwtTokenService jwt,
     ICurrentUser currentUser,
+    ICurrentTenant currentTenant,
+    IPermissionService permissions,
     ILoginThrottle throttle,
     ILoginClient client) : IAuthService
 {
@@ -44,6 +48,15 @@ public class AuthService(
         {
             // Not cancellable: hanging up early must not avoid being counted.
             await throttle.RegisterFailureAsync(attempt, CancellationToken.None);
+            if (user is not null)
+            {
+                db.AuditLogs.Add(new AuditLog
+                {
+                    TenantId = user.TenantId, UserId = user.Id, UserName = user.Email, Action = "login_failed",
+                    EntityType = nameof(User), EntityId = user.Id, Success = false, ErrorMessage = "Bad password"
+                });
+                await db.SaveChangesAsync(CancellationToken.None);
+            }
             throw new BusinessRuleException("Invalid email or password.");
         }
         await throttle.ResetAsync(attempt, ct);
@@ -57,23 +70,34 @@ public class AuthService(
             throw new LicenseException("The license for this establishment is missing or expired.");
 
         user.LastLoginAt = DateTimeOffset.UtcNow;
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = user.TenantId, UserId = user.Id, UserName = user.Email, Action = "login",
+            EntityType = nameof(User), EntityId = user.Id, Details = System.Text.Json.JsonSerializer.Serialize(new { ip = client.Address })
+        });
         await db.SaveChangesAsync(ct);
         client.TrustDevice(user.Id);
 
         var (token, expiresAt) = jwt.CreateToken(user);
-        return new AuthResponse(token, expiresAt, Map(user));
+        using var _ = currentTenant.BeginScope(user.TenantId);
+        return new AuthResponse(token, expiresAt, await MapAsync(user, tenant, ct));
     }
 
     public async Task<UserDto> GetMeAsync(CancellationToken ct = default)
     {
         if (currentUser.UserId is null)
-            throw new BusinessRuleException("Not authenticated.");
+            throw new UnauthorizedException("Not authenticated.");
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == currentUser.UserId, ct)
-            ?? throw new NotFoundException(nameof(Pms.Domain.Entities.User), currentUser.UserId);
-        return Map(user);
+            ?? throw new NotFoundException(nameof(User), currentUser.UserId);
+        var tenant = await db.TenantAsync(user.TenantId, ct);
+        return await MapAsync(user, tenant, ct);
     }
 
-    private static UserDto Map(Pms.Domain.Entities.User u) =>
-        new(u.Id, u.TenantId, u.Email, u.FullName, u.Role);
+    private async Task<UserDto> MapAsync(User u, Tenant t, CancellationToken ct)
+    {
+        var set = await permissions.GetForRoleAsync(u.Role, ct);
+        return new UserDto(u.Id, u.TenantId, u.Email, u.FullName, u.Role,
+            Permissions.All.Where(set.Contains).ToList(), t.Name, t.BusinessDate);
+    }
 }

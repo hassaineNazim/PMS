@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { apiError } from '../api/client';
+import { t } from '../i18n';
+import { LanguageSwitcher } from '../components/ui';
 
 export default function Login() {
   const { login } = useAuth();
@@ -30,25 +32,28 @@ export default function Login() {
   return (
     <div className="center">
       <form className="card login-card" onSubmit={onSubmit}>
-        <h1>🏨 PMS</h1>
-        <div className="muted">Gestion hôtelière</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h1>🏨 PMS</h1>
+          <LanguageSwitcher compact />
+        </div>
+        <div className="muted">{t("Gestion hôtelière")}</div>
 
-        <label>Établissement (slug)</label>
+        <label>{t("Établissement (slug)")}</label>
         <input value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)} placeholder="demo" />
 
-        <label>Email</label>
+        <label>{t("Email")}</label>
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
 
-        <label>Mot de passe</label>
+        <label>{t("Mot de passe")}</label>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
 
         {error && <div className="error">{error}</div>}
 
         <button className="btn" style={{ width: '100%', marginTop: 18 }} disabled={busy}>
-          {busy ? 'Connexion…' : 'Se connecter'}
+          {busy ? t('Connexion…') : t('Se connecter')}
         </button>
         {import.meta.env.DEV && (
-          <p className="hint">Démo : admin@demo.com / admin123 (établissement « demo »)</p>
+          <p className="hint">{t("Démo : admin@demo.com / admin123 (établissement « demo »)")}</p>
         )}
       </form>
     </div>

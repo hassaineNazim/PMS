@@ -41,7 +41,11 @@ public enum UserRole
     Admin = 0,
     Manager = 1,
     Receptionist = 2,
-    Housekeeping = 3
+    Housekeeping = 3,
+    NightAuditor = 4,
+    Accountant = 5,
+    RevenueManager = 6,
+    FoodAndBeverage = 7
 }
 
 /// <summary>HR job role for staff records (distinct from login <see cref="UserRole"/>).</summary>
@@ -107,7 +111,10 @@ public enum ChargeCategory
     Laundry = 3,
     Telephone = 4,
     Spa = 5,
-    Other = 6
+    Other = 6,
+    CancellationFee = 7, // Frais d'annulation
+    NoShowFee = 8,       // Frais de non-présentation
+    Adjustment = 9       // Correction (montant négatif possible)
 }
 
 /// <summary>Housekeeping state of a room, independent from its commercial status.</summary>
@@ -123,4 +130,62 @@ public enum CashSessionStatus
 {
     Open = 0,
     Closed = 1
+}
+
+/// <summary>Commercial family of a rate plan (tarif public, non remboursable…).</summary>
+public enum RatePlanKind
+{
+    Public = 0,        // Tarif public (BAR)
+    NonRefundable = 1, // Non remboursable
+    Corporate = 2,     // Tarif entreprise négocié
+    Package = 3,       // Forfait (pension incluse…)
+    Group = 4          // Tarif groupe
+}
+
+/// <summary>How an amount is derived from a stay: penalties and deposits.</summary>
+public enum StayAmountRule
+{
+    None = 0,
+    FirstNight = 1,
+    Percent = 2,
+    FullStay = 3
+}
+
+/// <summary>How a booking is guaranteed. Card numbers are never stored, only a reference.</summary>
+public enum GuaranteeType
+{
+    None = 0,
+    CreditCard = 1,
+    Deposit = 2,
+    CompanyAccount = 3,
+    Voucher = 4
+}
+
+public enum AccountType
+{
+    Company = 0,
+    TravelAgency = 1,
+    TourOperator = 2
+}
+
+/// <summary>Who settles a folio: the guest at departure, or a company/agency account (city ledger).</summary>
+public enum FolioPayer
+{
+    Guest = 0,
+    Account = 1
+}
+
+public enum GroupStatus
+{
+    Tentative = 0,
+    Definite = 1,
+    Cancelled = 2
+}
+
+public enum ChannelMessageType
+{
+    NewBooking = 0,
+    Modification = 1,
+    Cancellation = 2,
+    AriPush = 3
 }

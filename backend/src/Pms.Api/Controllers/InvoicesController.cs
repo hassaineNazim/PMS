@@ -7,7 +7,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = Roles.FrontDesk)]
+[HasPermission(Permissions.InvoicesView)]
 public class InvoicesController(IInvoiceService invoices) : ControllerBase
 {
     [HttpGet]
@@ -19,14 +19,14 @@ public class InvoicesController(IInvoiceService invoices) : ControllerBase
         => Ok(await invoices.GetByIdAsync(id, ct));
 
     [HttpPut("{id:guid}/status")]
-    [Authorize(Roles = "Admin,Manager,Receptionist")]
+    [HasPermission(Permissions.InvoicesManage)]
     public async Task<ActionResult<InvoiceDto>> SetStatus(Guid id, [FromBody] InvoiceStatus status, CancellationToken ct)
         => Ok(await invoices.SetStatusAsync(id, status, ct));
 
     [HttpGet("{id:guid}/pdf")]
-    public async Task<IActionResult> Pdf(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Pdf(Guid id, [FromQuery] string? lang, CancellationToken ct)
     {
-        var pdf = await invoices.GeneratePdfAsync(id, ct);
+        var pdf = await invoices.GeneratePdfAsync(id, lang, ct);
         return File(pdf.Content, "application/pdf", pdf.FileName);
     }
 }

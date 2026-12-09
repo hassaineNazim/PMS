@@ -26,6 +26,11 @@ public record InvoiceDto(
     decimal BalanceDue,
     string Currency,
     InvoiceStatus Status,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? FolioId = null,
+    Guid? CompanyAccountId = null,
+    string? CompanyAccountName = null,
+    DateOnly? DueDate = null,
+    int ReminderCount = 0);
 
 public record InvoicePdf(string FileName, byte[] Content);

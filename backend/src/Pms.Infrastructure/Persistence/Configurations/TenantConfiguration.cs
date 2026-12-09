@@ -25,6 +25,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.BreakfastSupplement).HasPrecision(10, 2);
         b.Property(t => t.HalfBoardSupplement).HasPrecision(10, 2);
         b.Property(t => t.FullBoardSupplement).HasPrecision(10, 2);
+        b.Property(t => t.TimeZoneId).HasMaxLength(60);
         b.HasOne(t => t.License).WithOne(l => l.Tenant!)
             .HasForeignKey<License>(l => l.TenantId).OnDelete(DeleteBehavior.Cascade);
     }

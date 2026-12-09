@@ -37,6 +37,14 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             await WriteAsync(context, StatusCodes.Status402PaymentRequired, ex.Message);
         }
+        catch (ForbiddenException ex)
+        {
+            await WriteAsync(context, StatusCodes.Status403Forbidden, ex.Message);
+        }
+        catch (UnauthorizedException ex)
+        {
+            await WriteAsync(context, StatusCodes.Status401Unauthorized, ex.Message);
+        }
         catch (BusinessRuleException ex)
         {
             await WriteAsync(context, StatusCodes.Status400BadRequest, ex.Message);

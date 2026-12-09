@@ -21,3 +21,9 @@ public sealed class TooManyAttemptsException(string message, TimeSpan retryAfter
 {
     public TimeSpan RetryAfter { get; } = retryAfter;
 }
+
+/// <summary>The authenticated user lacks the permission for this action (403).</summary>
+public sealed class ForbiddenException(string message) : DomainException(message);
+
+/// <summary>The caller could not be authenticated, e.g. a bad webhook signature (401).</summary>
+public sealed class UnauthorizedException(string message) : DomainException(message);

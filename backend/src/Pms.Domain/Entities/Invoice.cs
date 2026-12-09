@@ -45,6 +45,20 @@ public class Invoice : TenantEntity
 
     public InvoiceStatus Status { get; set; } = InvoiceStatus.Pending;
 
+    /// <summary>Folio this invoice bills (null on invoices issued before multiple folios).</summary>
+    public Guid? FolioId { get; set; }
+
+    /// <summary>False when the folio does not carry the stay (extras only, fees only).</summary>
+    public bool IncludesStay { get; set; } = true;
+
+    /// <summary>Company/agency billed (deferred billing): the invoice is a receivable.</summary>
+    public Guid? CompanyAccountId { get; set; }
+    public CompanyAccount? CompanyAccount { get; set; }
+
+    public DateOnly? DueDate { get; set; }
+    public int ReminderCount { get; set; }
+    public DateTimeOffset? LastReminderAt { get; set; }
+
     /// <summary>
     /// Recomputes the folio: subtotal = room + meal plan + extras, plus tax and
     /// the (cash) fiscal stamp, then the balance after payments.
@@ -53,7 +67,8 @@ public class Invoice : TenantEntity
     {
         // RoomSubtotal is set by the caller (it reflects seasonal rates, not just
         // Nights × base price). Fall back to the simple computation if unset.
-        if (RoomSubtotal == 0) RoomSubtotal = decimal.Round(Nights * PricePerNight, 2);
+        if (!IncludesStay) { RoomSubtotal = 0; MealPlanSubtotal = 0; }
+        else if (RoomSubtotal == 0) RoomSubtotal = decimal.Round(Nights * PricePerNight, 2);
         Subtotal = decimal.Round(RoomSubtotal + MealPlanSubtotal + ExtrasSubtotal, 2);
         TaxAmount = decimal.Round(Subtotal * TaxRate / 100m, 2);
         Total = decimal.Round(Subtotal + TaxAmount + StampDuty, 2);

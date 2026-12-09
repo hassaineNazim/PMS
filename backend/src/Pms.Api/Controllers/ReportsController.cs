@@ -6,14 +6,16 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/reports")]
-[Authorize(Roles = Roles.FrontDesk)]
+[Authorize]
 public class ReportsController(IReportService reports) : ControllerBase
 {
     [HttpGet("main-courante")]
+    [HasPermission(Permissions.ReportsView)]
     public async Task<ActionResult<IReadOnlyList<MainCouranteEntryDto>>> MainCourante([FromQuery] DateOnly? date, CancellationToken ct)
         => Ok(await reports.GetMainCouranteAsync(date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct));
 
     [HttpGet("police-form/{reservationId:guid}")]
+    [HasPermission(Permissions.GuestsView)]
     public async Task<IActionResult> PoliceForm(Guid reservationId, CancellationToken ct)
     {
         var pdf = await reports.GeneratePoliceFormAsync(reservationId, ct);
@@ -21,12 +23,12 @@ public class ReportsController(IReportService reports) : ControllerBase
     }
 
     [HttpGet("reservations.csv")]
-    [Authorize(Roles = "Admin,Manager")]
+    [HasPermission(Permissions.ReportsFinance)]
     public async Task<IActionResult> ReservationsCsv([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
         => File(await reports.ExportReservationsCsvAsync(from, to, ct), "text/csv", "reservations.csv");
 
     [HttpGet("revenue.csv")]
-    [Authorize(Roles = "Admin,Manager")]
+    [HasPermission(Permissions.ReportsFinance)]
     public async Task<IActionResult> RevenueCsv(CancellationToken ct)
         => File(await reports.ExportRevenueCsvAsync(ct), "text/csv", "revenue.csv");
 }

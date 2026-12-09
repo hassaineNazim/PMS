@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, apiError } from '../api/client';
 import type { HousekeepingRoomDto, HousekeepingStatus, StaffDto } from '../api/types';
 import { PageHeader, Badge } from '../components/ui';
+import { t } from '../i18n';
 
 const HK_STATUSES: HousekeepingStatus[] = ['Clean', 'Dirty', 'InProgress', 'Inspected'];
 
@@ -25,12 +26,12 @@ export default function Housekeeping() {
 
   return (
     <>
-      <PageHeader title="Housekeeping" />
+      <PageHeader title={t("Housekeeping")} />
       <div className="content">
         {error && <div className="error">{error}</div>}
         <div className="card">
           <table>
-            <thead><tr><th>Chambre</th><th>Étage</th><th>Commercial</th><th>Ménage</th><th>Assignée à</th><th>Action</th></tr></thead>
+            <thead><tr><th>{t("Chambre")}</th><th>{t("Étage")}</th><th>{t("Commercial")}</th><th>{t("Ménage")}</th><th>{t("Assignée à")}</th><th>{t("Action")}</th></tr></thead>
             <tbody>
               {rooms.map((r) => (
                 <tr key={r.roomId}>
@@ -39,7 +40,7 @@ export default function Housekeeping() {
                   <td><Badge value={r.housekeepingStatus} /></td>
                   <td>
                     <select value={r.assignedHousekeeperId ?? ''} onChange={(e) => assign(r.roomId, e.target.value)}>
-                      <option value="">— Non assignée —</option>
+                      <option value="">{t("— Non assignée —")}</option>
                       {staff.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
                     </select>
                   </td>

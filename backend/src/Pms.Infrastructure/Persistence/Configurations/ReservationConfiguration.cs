@@ -17,14 +17,41 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
         b.Ignore(r => r.Nights);
         b.Ignore(r => r.Occupants);
         b.Ignore(r => r.MealPlanTotal);
+        b.Ignore(r => r.StayTotal);
+        b.Ignore(r => r.BillsStay);
+
+        b.Property(r => r.ConfirmationCode).HasMaxLength(12);
+        b.Property(r => r.NegotiatedRate).HasPrecision(10, 2);
+        b.Property(r => r.ExternalReference).HasMaxLength(80);
+        b.Property(r => r.GuaranteeType).HasConversion<string>().HasMaxLength(20);
+        b.Property(r => r.GuaranteeReference).HasMaxLength(120);
+        b.Property(r => r.DepositRequired).HasPrecision(12, 2);
+        b.Property(r => r.CancellationPenalty).HasConversion<string>().HasMaxLength(20);
+        b.Property(r => r.CancellationPenaltyPercent).HasPrecision(5, 2);
+        b.Property(r => r.NoShowPenalty).HasConversion<string>().HasMaxLength(20);
+        b.Property(r => r.NoShowPenaltyPercent).HasPrecision(5, 2);
+        b.Property(r => r.CancellationReason).HasMaxLength(500);
+        b.Property(r => r.CancellationFee).HasPrecision(12, 2);
 
         b.HasOne(r => r.Guest).WithMany().HasForeignKey(r => r.GuestId)
             .OnDelete(DeleteBehavior.Restrict);
         b.HasOne(r => r.Room).WithMany().HasForeignKey(r => r.RoomId)
             .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(r => r.RatePlan).WithMany().HasForeignKey(r => r.RatePlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(r => r.CompanyAccount).WithMany().HasForeignKey(r => r.CompanyAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(r => r.AgencyAccount).WithMany().HasForeignKey(r => r.AgencyAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(r => r.GroupBlock).WithMany().HasForeignKey(r => r.GroupBlockId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(r => r.Channel).WithMany().HasForeignKey(r => r.ChannelId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(r => new { r.RoomId, r.CheckIn, r.CheckOut });
         b.HasIndex(r => r.Status);
+        b.HasIndex(r => new { r.TenantId, r.ConfirmationCode }).IsUnique();
+        b.HasIndex(r => new { r.ChannelId, r.ExternalReference });
     }
 }
 
@@ -57,5 +84,9 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             .OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(i => new { i.TenantId, i.Number }).IsUnique();
+        b.HasOne(i => i.CompanyAccount).WithMany().HasForeignKey(i => i.CompanyAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(i => i.FolioId);
+        b.HasIndex(i => new { i.TenantId, i.CompanyAccountId });
     }
 }

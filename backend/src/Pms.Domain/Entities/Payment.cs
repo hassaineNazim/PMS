@@ -31,6 +31,12 @@ public class Payment : TenantEntity
     public Guid? CashSessionId { get; set; }
     public Guid? UserId { get; set; }
 
+    /// <summary>Folio of the stay the payment settles (null = main folio).</summary>
+    public Guid? FolioId { get; set; }
+
+    /// <summary>Hotel business day of the payment (locked once the day is closed).</summary>
+    public DateOnly BusinessDate { get; set; }
+
     public DateTimeOffset PaidAt { get; set; } = DateTimeOffset.UtcNow;
 
     /// <summary>Signed amount applied to the bill (+ in, − refund), excluding the stamp.</summary>
