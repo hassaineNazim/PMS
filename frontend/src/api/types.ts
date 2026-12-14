@@ -272,3 +272,28 @@ export interface DashboardStatsDto {
     reservationsByStatus: { confirmed: number; checkedIn: number; checkedOut: number; cancelled: number };
   };
 }
+
+export interface UserListItemDto {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  isActive: boolean;
+  lastLoginAt?: string | null;
+  createdAt: string;
+}
+
+export interface CreateUserRequest {
+  email: string;
+  fullName: string;
+  password: string;
+  role: UserRole;
+}
+
+export interface UpdateUserRequest {
+  fullName: string;
+  role: UserRole;
+  isActive: boolean;
+  newPassword?: string | null;
+}
+

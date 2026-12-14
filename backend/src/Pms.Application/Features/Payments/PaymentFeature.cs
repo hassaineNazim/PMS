@@ -56,13 +56,15 @@ public class PaymentService(
             sessionId = session?.Id;
         }
 
+        var invoiceId = await db.Invoices.Where(i => i.ReservationId == reservation.Id)
+            .Select(i => (Guid?)i.Id).FirstOrDefaultAsync(ct);
+
         var payment = new Payment
         {
             TenantId = tenant.TenantId,
             ReservationId = reservation.Id,
             GuestId = reservation.GuestId,
-            InvoiceId = await db.Invoices.Where(i => i.ReservationId == reservation.Id)
-                .Select(i => (Guid?)i.Id).FirstOrDefaultAsync(ct),
+            InvoiceId = invoiceId,
             Amount = request.Amount,
             Method = request.Method,
             Type = request.Type,
@@ -72,10 +74,14 @@ public class PaymentService(
             CashSessionId = sessionId,
             UserId = user.UserId
         };
-        db.Payments.Add(payment);
-        await db.SaveChangesAsync(ct);
 
-        await folio.RefreshInvoiceAsync(reservation.Id, ct);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.Payments.Add(payment);
+            await db.SaveChangesAsync(token);
+            await folio.RefreshInvoiceAsync(reservation.Id, token);
+        }, ct);
+
         var f = await folio.GetAsync(reservation.Id, ct);
 
         return new PaymentResultDto(payment.Id, payment.Amount, payment.Method, payment.Type, stamp, f.BalanceDue);
@@ -86,8 +92,12 @@ public class PaymentService(
         var payment = await db.Payments.FirstOrDefaultAsync(p => p.Id == id, ct)
             ?? throw new NotFoundException(nameof(Payment), id);
         var reservationId = payment.ReservationId;
-        db.Payments.Remove(payment);
-        await db.SaveChangesAsync(ct);
-        await folio.RefreshInvoiceAsync(reservationId, ct);
+
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.Payments.Remove(payment);
+            await db.SaveChangesAsync(token);
+            await folio.RefreshInvoiceAsync(reservationId, token);
+        }, ct);
     }
 }

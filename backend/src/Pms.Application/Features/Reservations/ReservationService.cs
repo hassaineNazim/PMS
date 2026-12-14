@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Pms.Application.Common;
+using Pms.Application.Features.Billing;
 using Pms.Application.Features.Pricing;
 using Pms.Domain.Entities;
 using Pms.Domain.Enums;
@@ -7,19 +8,31 @@ using Pms.Domain.Exceptions;
 
 namespace Pms.Application.Features.Reservations;
 
-public class ReservationService(IApplicationDbContext db, ICurrentTenant tenant, IPricingService pricing) : IReservationService
+public class ReservationService(
+    IApplicationDbContext db,
+    ICurrentTenant tenant,
+    IPricingService pricing,
+    IFolioService folio) : IReservationService
 {
     private async Task<Tenant> CurrentTenantAsync(CancellationToken ct) =>
         await db.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == tenant.TenantId, ct)
         ?? throw new NotFoundException(nameof(Tenant), tenant.TenantId);
 
-    public async Task<IReadOnlyList<ReservationDto>> GetAllAsync(DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    public async Task<PagedResult<ReservationDto>> GetAllAsync(DateOnly? from, DateOnly? to, int page = 1, int pageSize = 50, CancellationToken ct = default)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+
         var query = db.Reservations.Include(r => r.Guest).Include(r => r.Room).AsQueryable();
         if (from.HasValue) query = query.Where(r => r.CheckOut > from.Value);
         if (to.HasValue) query = query.Where(r => r.CheckIn < to.Value);
 
-        return await query.OrderBy(r => r.CheckIn).Select(r => Map(r)).ToListAsync(ct);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(r => r.CheckIn)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => Map(r)).ToListAsync(ct);
+
+        return new PagedResult<ReservationDto> { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
     }
 
     public async Task<ReservationDto> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -125,6 +138,8 @@ public class ReservationService(IApplicationDbContext db, ICurrentTenant tenant,
         res.TotalAmount = await pricing.ComputeRoomTotalAsync(room, request.CheckIn, request.CheckOut, ct);
         res.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+
+        await folio.RefreshInvoiceAsync(id, ct);
 
         return await GetByIdAsync(id, ct);
     }

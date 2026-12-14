@@ -26,7 +26,7 @@ public class RoomsController(IRoomService rooms) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin,Manager,Receptionist,Housekeeping")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task<ActionResult<RoomDto>> Update(Guid id, UpdateRoomRequest request, CancellationToken ct)
         => Ok(await rooms.UpdateAsync(id, request, ct));
 

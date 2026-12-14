@@ -24,8 +24,14 @@ public interface IApplicationDbContext
     DbSet<CashSession> CashSessions { get; }
     DbSet<Charge> Charges { get; }
     DbSet<RatePeriod> RatePeriods { get; }
+    DbSet<TenantInvoiceSequence> InvoiceSequences { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Thread-safe, collision-free invoice number generation per tenant and year.
+    /// </summary>
+    Task<string> GetNextInvoiceNumberAsync(Guid tenantId, int year, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Runs <paramref name="operation"/> inside a database transaction that is

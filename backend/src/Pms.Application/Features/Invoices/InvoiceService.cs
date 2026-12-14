@@ -12,11 +12,20 @@ public class InvoiceService(
     ICurrentTenant currentTenant,
     IInvoiceDocumentGenerator pdfGenerator) : IInvoiceService
 {
-    public async Task<IReadOnlyList<InvoiceDto>> GetAllAsync(CancellationToken ct = default) =>
-        await db.Invoices
-            .Include(i => i.Guest).Include(i => i.Room)
+    public async Task<PagedResult<InvoiceDto>> GetAllAsync(int page = 1, int pageSize = 50, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+
+        var query = db.Invoices.Include(i => i.Guest).Include(i => i.Room).AsQueryable();
+        var total = await query.CountAsync(ct);
+        var items = await query
             .OrderByDescending(i => i.CreatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(i => Map(i)).ToListAsync(ct);
+
+        return new PagedResult<InvoiceDto> { Items = items, Page = page, PageSize = pageSize, TotalCount = total };
+    }
 
     public async Task<InvoiceDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {

@@ -10,10 +10,12 @@ namespace Pms.Api.Controllers;
 public class ReportsController(IReportService reports) : ControllerBase
 {
     [HttpGet("main-courante")]
+    [Authorize(Roles = "Admin,Manager,Receptionist")]
     public async Task<ActionResult<IReadOnlyList<MainCouranteEntryDto>>> MainCourante([FromQuery] DateOnly? date, CancellationToken ct)
         => Ok(await reports.GetMainCouranteAsync(date ?? DateOnly.FromDateTime(DateTime.UtcNow), ct));
 
     [HttpGet("police-form/{reservationId:guid}")]
+    [Authorize(Roles = "Admin,Manager,Receptionist")]
     public async Task<IActionResult> PoliceForm(Guid reservationId, CancellationToken ct)
     {
         var pdf = await reports.GeneratePoliceFormAsync(reservationId, ct);

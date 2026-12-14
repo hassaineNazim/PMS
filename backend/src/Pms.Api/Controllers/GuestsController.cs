@@ -20,6 +20,7 @@ public class GuestsController(IGuestService guests) : ControllerBase
         => Ok(await guests.GetByIdAsync(id, ct));
 
     [HttpPost]
+    [Authorize(Roles = "Admin,Manager,Receptionist")]
     public async Task<ActionResult<GuestDto>> Create(CreateGuestRequest request, CancellationToken ct)
     {
         var guest = await guests.CreateAsync(request, ct);
@@ -27,6 +28,7 @@ public class GuestsController(IGuestService guests) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Roles = "Admin,Manager,Receptionist")]
     public async Task<ActionResult<GuestDto>> Update(Guid id, UpdateGuestRequest request, CancellationToken ct)
         => Ok(await guests.UpdateAsync(id, request, ct));
 

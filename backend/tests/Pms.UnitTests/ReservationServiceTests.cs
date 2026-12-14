@@ -21,7 +21,8 @@ public class ReservationServiceTests
         db.Guests.Add(guest);
         db.Rooms.Add(room);
         await db.SaveChangesAsync();
-        return (new ReservationService(db, new TestTenant(_tenant), new PricingService(db)), guest.Id, room.Id);
+        var testTenant = new TestTenant(_tenant);
+        return (new ReservationService(db, testTenant, new PricingService(db), new FolioService(db, testTenant)), guest.Id, room.Id);
     }
 
     private static CreateReservationRequest Req(Guid g, Guid r, string ci, string co,
@@ -48,7 +49,8 @@ public class ReservationServiceTests
         var room = new Room { TenantId = _tenant, Number = "101", PricePerNight = 100m, Capacity = 4 };
         db.Guests.Add(guest); db.Rooms.Add(room);
         await db.SaveChangesAsync();
-        var svc = new ReservationService(db, new TestTenant(_tenant), new PricingService(db));
+        var testTenant = new TestTenant(_tenant);
+        var svc = new ReservationService(db, testTenant, new PricingService(db), new FolioService(db, testTenant));
 
         // 3 nights × 2 persons × 2000 = 12000 meal plan
         var dto = await svc.CreateAsync(Req(guest.Id, room.Id, "2026-06-10", "2026-06-13", MealPlan.HalfBoard, adults: 2));

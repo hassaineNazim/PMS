@@ -18,6 +18,7 @@ using Pms.Application.Features.Rooms;
 using Pms.Application.Features.Settings;
 using Pms.Application.Features.Staff;
 using Pms.Application.Features.Stats;
+using Pms.Application.Features.Users;
 
 namespace Pms.Application;
 
@@ -46,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IHousekeepingService, HousekeepingService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IUserService, UserService>();
 
         return services;
     }

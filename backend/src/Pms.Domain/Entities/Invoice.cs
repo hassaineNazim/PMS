@@ -58,6 +58,13 @@ public class Invoice : TenantEntity
         TaxAmount = decimal.Round(Subtotal * TaxRate / 100m, 2);
         Total = decimal.Round(Subtotal + TaxAmount + StampDuty, 2);
         BalanceDue = decimal.Round(Total - AmountPaid, 2);
-        if (BalanceDue <= 0 && Total > 0) Status = InvoiceStatus.Paid;
+
+        if (Status != InvoiceStatus.Cancelled && Status != InvoiceStatus.Refunded)
+        {
+            if (BalanceDue <= 0 && Total > 0)
+                Status = InvoiceStatus.Paid;
+            else if (BalanceDue > 0 && Status == InvoiceStatus.Paid)
+                Status = InvoiceStatus.Pending;
+        }
     }
 }

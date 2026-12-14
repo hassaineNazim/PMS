@@ -12,19 +12,42 @@ public class AuthService(
 {
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
-        // Users are tenant-scoped, but at login time there is no tenant context yet,
-        // so we resolve across tenants by email (+ optional slug disambiguation) and
-        // ignore the global query filter for this single lookup.
-        var query = db.Users.IgnoreQueryFilters()
-            .Where(u => u.Email == request.Email.Trim().ToLower() && u.IsActive);
+        var normalizedEmail = request.Email.Trim().ToLower();
+        var matchingUsers = await db.Users.IgnoreQueryFilters()
+            .Where(u => u.Email == normalizedEmail && u.IsActive)
+            .ToListAsync(ct);
 
-        if (!string.IsNullOrWhiteSpace(request.TenantSlug))
+        if (matchingUsers.Count == 0)
+            throw new BusinessRuleException("Invalid email or password.");
+
+        Pms.Domain.Entities.User? user;
+        if (matchingUsers.Count > 1)
         {
+            if (string.IsNullOrWhiteSpace(request.TenantSlug))
+            {
+                throw new BusinessRuleException("Multiple hotel accounts found for this email. Please specify your hotel identifier (slug).");
+            }
             var slug = request.TenantSlug.Trim().ToLower();
-            query = query.Where(u => db.Tenants.Any(t => t.Id == u.TenantId && t.Slug == slug));
+            var tenantIds = await db.Tenants.IgnoreQueryFilters()
+                .Where(t => t.Slug == slug)
+                .Select(t => t.Id)
+                .ToListAsync(ct);
+
+            user = matchingUsers.FirstOrDefault(u => tenantIds.Contains(u.TenantId));
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(request.TenantSlug))
+            {
+                var slug = request.TenantSlug.Trim().ToLower();
+                var tenantExists = await db.Tenants.IgnoreQueryFilters()
+                    .AnyAsync(t => t.Id == matchingUsers[0].TenantId && t.Slug == slug, ct);
+                if (!tenantExists)
+                    throw new BusinessRuleException("Invalid email, password, or hotel identifier.");
+            }
+            user = matchingUsers[0];
         }
 
-        var user = await query.FirstOrDefaultAsync(ct);
         if (user is null || !hasher.Verify(request.Password, user.PasswordHash))
             throw new BusinessRuleException("Invalid email or password.");
 

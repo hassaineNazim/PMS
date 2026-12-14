@@ -21,3 +21,14 @@ public class CreateScheduleValidator : AbstractValidator<CreateScheduleRequest>
             .WithMessage("Shift end must differ from shift start.");
     }
 }
+
+public class UpdateStaffValidator : AbstractValidator<UpdateStaffRequest>
+{
+    public UpdateStaffValidator()
+    {
+        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Email).EmailAddress().When(x => !string.IsNullOrWhiteSpace(x.Email));
+    }
+}
+

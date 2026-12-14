@@ -34,6 +34,11 @@ builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>
 
 // JWT authentication
 var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+if (!builder.Environment.IsDevelopment() &&
+    (string.IsNullOrWhiteSpace(jwt.Secret) || jwt.Secret.Contains("CHANGE_ME") || jwt.Secret.Length < 32))
+{
+    throw new InvalidOperationException("FATAL: Production JWT secret is not configured or uses default development placeholder.");
+}
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

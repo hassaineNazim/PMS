@@ -7,16 +7,28 @@ export default function Guests() {
   const [data, setData] = useState<PagedResult<GuestDto> | null>(null);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<GuestDto | null>(null);
+  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
 
-  function load() {
-    api.get<PagedResult<GuestDto>>('/guests', { params: { search, pageSize: 100 } }).then((r) => setData(r.data));
+  useEffect(() => {
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      api.get<PagedResult<GuestDto>>('/guests', { params: { search, page, pageSize: 25 }, signal: ac.signal })
+        .then((r) => setData(r.data))
+        .catch(() => {});
+    }, 200);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [search, page]);
+
+  function reload() {
+    api.get<PagedResult<GuestDto>>('/guests', { params: { search, page, pageSize: 25 } })
+      .then((r) => setData(r.data))
+      .catch(() => {});
   }
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [search]);
 
   async function remove(id: string) {
     if (!confirm('Supprimer ce client ?')) return;
-    try { await api.delete(`/guests/${id}`); load(); } catch (e) { alert(apiError(e)); }
+    try { await api.delete(`/guests/${id}`); reload(); } catch (e) { alert(apiError(e)); }
   }
 
   return (
@@ -26,7 +38,12 @@ export default function Guests() {
       </PageHeader>
       <div className="content">
         <div className="toolbar">
-          <input placeholder="Rechercher un client…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+          <input
+            placeholder="Rechercher un client…"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            style={{ maxWidth: 320 }}
+          />
         </div>
         <div className="card">
           <table>
@@ -44,10 +61,19 @@ export default function Guests() {
               ))}
             </tbody>
           </table>
+          {data && data.totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
+              <span className="muted" style={{ fontSize: 13 }}>Page {data.page} sur {data.totalPages} ({data.totalCount} clients)</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn secondary small" disabled={data.page <= 1} onClick={() => setPage(p => p - 1)}>Précédent</button>
+                <button className="btn secondary small" disabled={data.page >= data.totalPages} onClick={() => setPage(p => p + 1)}>Suivant</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       {(creating || editing) && (
-        <GuestForm guest={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); load(); }} />
+        <GuestForm guest={editing} onClose={() => { setCreating(false); setEditing(null); }} onSaved={() => { setCreating(false); setEditing(null); reload(); }} />
       )}
     </>
   );

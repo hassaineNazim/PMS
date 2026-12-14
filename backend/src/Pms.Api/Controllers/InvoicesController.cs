@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Pms.Application.Common;
 using Pms.Application.Features.Invoices;
 using Pms.Domain.Enums;
 
@@ -7,12 +8,13 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "Admin,Manager,Receptionist")]
 public class InvoicesController(IInvoiceService invoices) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<InvoiceDto>>> GetAll(CancellationToken ct)
-        => Ok(await invoices.GetAllAsync(ct));
+    public async Task<ActionResult<PagedResult<InvoiceDto>>> GetAll(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
+        => Ok(await invoices.GetAllAsync(page, pageSize, ct));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<InvoiceDto>> Get(Guid id, CancellationToken ct)

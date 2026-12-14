@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Pms.Application.Common;
 using Pms.Domain.Common;
@@ -33,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant
     public DbSet<CashSession> CashSessions => Set<CashSession>();
     public DbSet<Charge> Charges => Set<Charge>();
     public DbSet<RatePeriod> RatePeriods => Set<RatePeriod>();
+    public DbSet<TenantInvoiceSequence> InvoiceSequences => Set<TenantInvoiceSequence>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -101,11 +103,65 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentTenant
         }
     }
 
+    public async Task<string> GetNextInvoiceNumberAsync(Guid tenantId, int year, CancellationToken cancellationToken = default)
+    {
+        int seq;
+        if (Database.IsNpgsql())
+        {
+            var conn = Database.GetDbConnection();
+            if (conn.State != System.Data.ConnectionState.Open)
+                await conn.OpenAsync(cancellationToken);
+
+            await using var cmd = conn.CreateCommand();
+            if (Database.CurrentTransaction != null)
+                cmd.Transaction = Database.CurrentTransaction.GetDbTransaction();
+
+            cmd.CommandText = """
+                INSERT INTO tenant_invoice_sequences (tenant_id, year, last_sequence)
+                VALUES (@tenantId, @year, 1)
+                ON CONFLICT (tenant_id, year)
+                DO UPDATE SET last_sequence = tenant_invoice_sequences.last_sequence + 1
+                RETURNING last_sequence;
+                """;
+            var p1 = cmd.CreateParameter();
+            p1.ParameterName = "tenantId";
+            p1.Value = tenantId;
+            cmd.Parameters.Add(p1);
+
+            var p2 = cmd.CreateParameter();
+            p2.ParameterName = "year";
+            p2.Value = year;
+            cmd.Parameters.Add(p2);
+
+            var result = await cmd.ExecuteScalarAsync(cancellationToken);
+            seq = Convert.ToInt32(result);
+        }
+        else
+        {
+            var entity = await InvoiceSequences.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(s => s.TenantId == tenantId && s.Year == year, cancellationToken);
+            if (entity is null)
+            {
+                entity = new TenantInvoiceSequence { TenantId = tenantId, Year = year, LastSequence = 1 };
+                InvoiceSequences.Add(entity);
+            }
+            else
+            {
+                entity.LastSequence++;
+            }
+            await SaveChangesAsync(cancellationToken);
+            seq = entity.LastSequence;
+        }
+
+        return $"INV-{year}-{seq:D5}";
+    }
+
     public async Task ExecuteInTransactionAsync(Func<CancellationToken, Task> operation, CancellationToken cancellationToken = default)
     {
         var strategy = Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
+            ChangeTracker.Clear();
             await using var tx = await Database.BeginTransactionAsync(cancellationToken);
             await operation(cancellationToken);
             await tx.CommitAsync(cancellationToken);

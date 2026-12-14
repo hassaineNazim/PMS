@@ -64,6 +64,16 @@ public class FolioService(IApplicationDbContext db, ICurrentTenant tenant) : IFo
         var invoice = await db.Invoices.FirstOrDefaultAsync(i => i.ReservationId == reservationId, ct);
         if (invoice is null) return;
 
+        var res = await db.Reservations.FirstOrDefaultAsync(r => r.Id == reservationId, ct);
+        if (res is not null)
+        {
+            invoice.CheckIn = res.CheckIn;
+            invoice.CheckOut = res.CheckOut;
+            invoice.Nights = res.Nights;
+            invoice.RoomSubtotal = res.TotalAmount;
+            invoice.MealPlanSubtotal = res.MealPlanTotal;
+        }
+
         var charges = await db.Charges.Where(c => c.ReservationId == reservationId).ToListAsync(ct);
         var payments = await db.Payments.Where(p => p.ReservationId == reservationId).ToListAsync(ct);
 

@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Pms.Application.Common;
+using Pms.Application.Features.Billing;
 using Pms.Domain.Entities;
 using Pms.Domain.Enums;
 using Pms.Domain.Exceptions;
@@ -31,7 +32,11 @@ public interface IChargeService
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }
 
-public class ChargeService(IApplicationDbContext db, ICurrentTenant tenant, ICurrentUser user) : IChargeService
+public class ChargeService(
+    IApplicationDbContext db,
+    ICurrentTenant tenant,
+    ICurrentUser user,
+    IFolioService folio) : IChargeService
 {
     public async Task<IReadOnlyList<ChargeDto>> GetForReservationAsync(Guid reservationId, CancellationToken ct = default) =>
         await db.Charges.Where(c => c.ReservationId == reservationId)
@@ -57,6 +62,9 @@ public class ChargeService(IApplicationDbContext db, ICurrentTenant tenant, ICur
         charge.Recalculate();
         db.Charges.Add(charge);
         await db.SaveChangesAsync(ct);
+
+        await folio.RefreshInvoiceAsync(request.ReservationId, ct);
+
         return Map(charge);
     }
 
@@ -64,8 +72,11 @@ public class ChargeService(IApplicationDbContext db, ICurrentTenant tenant, ICur
     {
         var charge = await db.Charges.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException(nameof(Charge), id);
+        var reservationId = charge.ReservationId;
         db.Charges.Remove(charge);
         await db.SaveChangesAsync(ct);
+
+        await folio.RefreshInvoiceAsync(reservationId, ct);
     }
 
     private static ChargeDto Map(Charge c) =>

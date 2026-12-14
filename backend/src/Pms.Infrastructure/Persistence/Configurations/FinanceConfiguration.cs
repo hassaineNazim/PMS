@@ -38,6 +38,9 @@ public class CashSessionConfiguration : IEntityTypeConfiguration<CashSession>
         b.Property(c => c.CountedCash).HasPrecision(12, 2);
         b.Property(c => c.Discrepancy).HasPrecision(12, 2);
         b.HasIndex(c => new { c.TenantId, c.Status });
+        b.HasIndex(c => new { c.TenantId, c.UserId })
+            .HasFilter("status = 'Open'")
+            .IsUnique();
     }
 }
 
@@ -69,3 +72,14 @@ public class RatePeriodConfiguration : IEntityTypeConfiguration<RatePeriod>
         b.HasIndex(r => new { r.TenantId, r.StartDate, r.EndDate });
     }
 }
+
+public class TenantInvoiceSequenceConfiguration : IEntityTypeConfiguration<TenantInvoiceSequence>
+{
+    public void Configure(EntityTypeBuilder<TenantInvoiceSequence> b)
+    {
+        b.ToTable("tenant_invoice_sequences");
+        b.HasKey(s => new { s.TenantId, s.Year });
+        b.Property(s => s.LastSequence).IsRequired();
+    }
+}
+

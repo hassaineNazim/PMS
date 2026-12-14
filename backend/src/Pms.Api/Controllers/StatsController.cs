@@ -6,7 +6,7 @@ namespace Pms.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "Admin,Manager")]
 public class StatsController(IStatsService stats) : ControllerBase
 {
     [HttpGet("dashboard")]

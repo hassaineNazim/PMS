@@ -28,6 +28,10 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             await WriteAsync(context, StatusCodes.Status409Conflict, ex.Message);
         }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            await WriteAsync(context, StatusCodes.Status409Conflict, "The record was modified by another operation. Please reload and retry.");
+        }
         catch (LicenseException ex)
         {
             await WriteAsync(context, StatusCodes.Status402PaymentRequired, ex.Message);

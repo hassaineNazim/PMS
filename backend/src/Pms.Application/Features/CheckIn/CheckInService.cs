@@ -37,6 +37,10 @@ public class CheckInService(
         var room = reservation.Room ?? throw new NotFoundException(nameof(Room), reservation.RoomId);
         if (room.Status == RoomStatus.Occupied)
             throw new ConflictException("The room is already occupied.");
+        if (room.Status == RoomStatus.OutOfService)
+            throw new ConflictException("The room is out of service.");
+        if (room.Status == RoomStatus.Dirty)
+            throw new BusinessRuleException("The room is marked as dirty and must be cleaned before check-in.");
 
         var tenantEntity = await db.Tenants.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == reservation.TenantId, ct)
@@ -129,8 +133,7 @@ public class CheckInService(
     private async Task<Invoice> BuildInvoiceAsync(Reservation reservation, Room room, Tenant tenant, CancellationToken ct)
     {
         var year = DateTime.UtcNow.Year;
-        var countThisYear = await db.Invoices.CountAsync(i => i.CreatedAt.Year == year, ct);
-        var number = $"INV-{year}-{(countThisYear + 1):D5}";
+        var number = await db.GetNextInvoiceNumberAsync(reservation.TenantId, year, ct);
 
         var invoice = new Invoice
         {

@@ -11,6 +11,7 @@ namespace Pms.Api.Controllers;
 public class PaymentsController(IPaymentService payments, IFolioService folio) : ControllerBase
 {
     [HttpGet("reservations/{reservationId:guid}/folio")]
+    [Authorize(Roles = "Admin,Manager,Receptionist")]
     public async Task<ActionResult<FolioDto>> Folio(Guid reservationId, CancellationToken ct)
         => Ok(await folio.GetAsync(reservationId, ct));
 

@@ -25,6 +25,8 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
 
         b.HasIndex(r => new { r.RoomId, r.CheckIn, r.CheckOut });
         b.HasIndex(r => r.Status);
+        b.HasIndex(r => new { r.TenantId, r.CheckIn });
+        b.HasIndex(r => new { r.TenantId, r.CheckOut });
     }
 }
 
@@ -57,5 +59,8 @@ public class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
             .OnDelete(DeleteBehavior.Restrict);
 
         b.HasIndex(i => new { i.TenantId, i.Number }).IsUnique();
+        b.HasIndex(i => i.ReservationId);
+        b.HasIndex(i => i.GuestId);
+        b.HasIndex(i => new { i.TenantId, i.CreatedAt });
     }
 }

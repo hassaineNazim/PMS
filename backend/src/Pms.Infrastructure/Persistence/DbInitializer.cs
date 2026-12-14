@@ -13,6 +13,7 @@ namespace Pms.Infrastructure.Persistence;
 public class DbInitializer(
     AppDbContext db,
     IPasswordHasher hasher,
+    Microsoft.Extensions.Configuration.IConfiguration config,
     ILogger<DbInitializer> logger)
 {
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -63,6 +64,14 @@ public class DbInitializer(
     {
         if (await db.Tenants.IgnoreQueryFilters().AnyAsync(ct))
             return;
+
+        var env = config["ASPNETCORE_ENVIRONMENT"] ?? "Development";
+        var allowSeed = config.GetValue<bool>("Seed:DemoTenant") || !env.Equals("Production", StringComparison.OrdinalIgnoreCase);
+        if (!allowSeed)
+        {
+            logger.LogInformation("Skipping demo tenant seeding in Production environment.");
+            return;
+        }
 
         logger.LogInformation("Seeding demo tenant…");
 
