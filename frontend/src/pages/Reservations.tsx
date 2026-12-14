@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import dayjs from 'dayjs';
 import { api, apiError } from '../api/client';
 import type {
@@ -160,6 +160,8 @@ function DetailsModal({ reservation: r, onClose }: { reservation: ReservationDto
 function NewReservation({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { can } = useAuth();
   const [guests, setGuests] = useState<GuestDto[]>([]);
+  const [guestSearch, setGuestSearch] = useState('');
+  const [selectedGuest, setSelectedGuest] = useState<GuestDto | null>(null);
   const [plans, setPlans] = useState<RatePlanDto[]>([]);
   const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [groups, setGroups] = useState<GroupDto[]>([]);
@@ -175,11 +177,20 @@ function NewReservation({ onClose, onSaved }: { onClose: () => void; onSaved: ()
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get<PagedResult<GuestDto>>('/guests', { params: { pageSize: 200 } }).then((r) => setGuests(r.data.items)).catch(() => {});
     api.get<RatePlanDto[]>('/rate-plans').then((r) => setPlans(r.data.filter((p) => p.isActive))).catch(() => {});
     api.get<AccountDto[]>('/accounts').then((r) => setAccounts(r.data.filter((a) => a.isActive))).catch(() => {});
     if (can('groups.view')) api.get<GroupDto[]>('/groups').then((r) => setGroups(r.data.filter((g) => g.status !== 'Cancelled' && !g.releasedAt))).catch(() => {});
   }, []);
+
+  // Server-side search: the hotel may have far more guests than one page holds.
+  useEffect(() => {
+    const ac = new AbortController();
+    const timer = setTimeout(() => {
+      api.get<PagedResult<GuestDto>>('/guests', { params: { search: guestSearch, pageSize: 15 }, signal: ac.signal })
+        .then((r) => setGuests(r.data.items)).catch(() => {});
+    }, 200);
+    return () => { clearTimeout(timer); ac.abort(); };
+  }, [guestSearch]);
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); };
   const plan = plans.find((p) => p.id === form.ratePlanId);
@@ -219,9 +230,12 @@ function NewReservation({ onClose, onSaved }: { onClose: () => void; onSaved: ()
         <div className="grid cols-3">
           <div>
             <label>{t('Client')}</label>
-            <select value={form.guestId} onChange={(e) => set('guestId', e.target.value)} required>
+            <input value={guestSearch} onChange={(e) => setGuestSearch(e.target.value)} placeholder={t('Rechercher un client…')} autoFocus />
+            <select style={{ marginTop: 6 }} value={form.guestId} required
+              onChange={(e) => { set('guestId', e.target.value); setSelectedGuest(guests.find((g) => g.id === e.target.value) ?? null); }}>
               <option value="">— {t('Choisir')} —</option>
-              {guests.map((g) => <option key={g.id} value={g.id}>{g.fullName}</option>)}
+              {(selectedGuest && !guests.some((g) => g.id === selectedGuest.id) ? [selectedGuest, ...guests] : guests)
+                .map((g) => <option key={g.id} value={g.id}>{g.fullName}{g.phone ? ` · ${g.phone}` : ''}</option>)}
             </select>
           </div>
           <div><label>{t('Arrivée')}</label><input type="date" value={form.checkIn} onChange={(e) => set('checkIn', e.target.value)} /></div>
@@ -322,7 +336,7 @@ function NewReservation({ onClose, onSaved }: { onClose: () => void; onSaved: ()
         {error && <div className="error">{error}</div>}
         <div style={{ marginTop: 18, display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <button type="button" className="btn secondary" onClick={onClose}>{t('Annuler')}</button>
-          <button className="btn" disabled={busy || !roomId}>{busy ? '…' : t('Réserver')}</button>
+          <button className="btn" disabled={busy || !roomId || !form.guestId}>{busy ? '…' : t('Réserver')}</button>
         </div>
       </form>
     </Modal>
@@ -422,9 +436,14 @@ function FolioModal({ reservation, onClose }: { reservation: ReservationDto; onC
   useEffect(load, [reservation.id]);
   useEffect(() => { api.get<AccountDto[]>('/accounts').then((r) => setAccounts(r.data)).catch(() => {}); }, []);
 
+  // One action at a time: a double click must not post a charge or payment twice.
+  const running = useRef(false);
+  const [actionBusy, setActionBusy] = useState(false);
   async function run(action: () => Promise<unknown>) {
-    setError('');
+    if (running.current) return;
+    running.current = true; setActionBusy(true); setError('');
     try { await action(); load(); } catch (e) { setError(apiError(e)); }
+    finally { running.current = false; setActionBusy(false); }
   }
 
   const addCharge = () => label && run(async () => {
@@ -572,7 +591,7 @@ function FolioModal({ reservation, onClose }: { reservation: ReservationDto; onC
                 <input placeholder={t('Désignation')} value={label} onChange={(e) => setLabel(e.target.value)} />
                 <input type="number" min={1} style={{ maxWidth: 70 }} value={qty} onChange={(e) => setQty(+e.target.value)} />
                 <input type="number" placeholder={t('P.U.')} value={unit} onChange={(e) => setUnit(+e.target.value)} />
-                <button className="btn small" type="button" onClick={addCharge}>{t('Ajouter')}</button>
+                <button className="btn small" type="button" disabled={actionBusy || !label} onClick={addCharge}>{t('Ajouter')}</button>
               </div>
             </>
           )}
@@ -583,7 +602,7 @@ function FolioModal({ reservation, onClose }: { reservation: ReservationDto; onC
                 <input type="number" min={0} value={amount} onChange={(e) => setAmount(+e.target.value)} />
                 <select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{METHODS.map((m) => <option key={m} value={m}>{t(PAYMENT_METHOD_LABELS[m])}</option>)}</select>
                 <select value={ptype} onChange={(e) => setPtype(e.target.value as PaymentType)}>{PTYPES.map((p) => <option key={p} value={p}>{t(PAYMENT_TYPE_LABELS[p])}</option>)}</select>
-                <button className="btn small" type="button" onClick={addPayment}>{t('Encaisser')}</button>
+                <button className="btn small" type="button" disabled={actionBusy || amount <= 0} onClick={addPayment}>{t('Encaisser')}</button>
               </div>
             </>
           )}

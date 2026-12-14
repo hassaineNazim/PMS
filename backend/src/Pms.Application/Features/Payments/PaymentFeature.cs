@@ -80,10 +80,13 @@ public class PaymentService(
             UserId = user.UserId,
             BusinessDate = t.BusinessDate
         };
-        db.Payments.Add(payment);
-        await db.SaveChangesAsync(ct);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.Payments.Add(payment);
+            await db.SaveChangesAsync(token);
+            await folio.RefreshInvoiceAsync(reservation.Id, token);
+        }, ct);
 
-        await folio.RefreshInvoiceAsync(reservation.Id, ct);
         var f = await folio.GetAsync(reservation.Id, ct);
         var balance = f.Folios.FirstOrDefault(w => w.Id == target.Id)?.BalanceDue ?? f.BalanceDue;
 
@@ -104,8 +107,11 @@ public class PaymentService(
             throw new BusinessRuleException("This cash payment belongs to a closed cash session: record a refund instead.");
 
         var reservationId = payment.ReservationId;
-        db.Payments.Remove(payment);
-        await db.SaveChangesAsync(ct);
-        await folio.RefreshInvoiceAsync(reservationId, ct);
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.Payments.Remove(payment);
+            await db.SaveChangesAsync(token);
+            await folio.RefreshInvoiceAsync(reservationId, token);
+        }, ct);
     }
 }

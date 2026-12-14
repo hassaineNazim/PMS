@@ -10,6 +10,7 @@ export default function CashRegister() {
   const [openingFloat, setOpeningFloat] = useState(0);
   const [counted, setCounted] = useState(0);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   function load() {
     api.get<CashSessionDto | ''>('/cash/current').then((r) => setCurrent(r.data || null)).catch((e) => setError(apiError(e)));
@@ -17,13 +18,19 @@ export default function CashRegister() {
   }
   useEffect(load, []);
 
-  async function open() { try { await api.post('/cash/open', { openingFloat }); load(); } catch (e) { alert(apiError(e)); } }
+  async function open() {
+    if (openingFloat < 0) { alert(t("Le fond d'ouverture ne peut pas être négatif.")); return; }
+    setBusy(true);
+    try { await api.post('/cash/open', { openingFloat }); load(); } catch (e) { alert(apiError(e)); } finally { setBusy(false); }
+  }
   async function close() {
+    if (counted < 0) { alert(t('Le montant compté ne peut pas être négatif.')); return; }
+    setBusy(true);
     try {
       const res = await api.post<CashSessionDto>('/cash/close', { countedCash: counted });
       alert(`Caisse clôturée. Écart : ${money(res.data.discrepancy ?? 0)}`);
       load();
-    } catch (e) { alert(apiError(e)); }
+    } catch (e) { alert(apiError(e)); } finally { setBusy(false); }
   }
 
   return (
@@ -42,16 +49,16 @@ export default function CashRegister() {
                 <Kpi label={t("Ouverte le")} value={new Date(current.openedAt).toLocaleString(locale())} />
               </div>
               <div className="row" style={{ marginTop: 14, alignItems: 'flex-end' }}>
-                <div><label>{t("Montant compté en caisse")}</label><input type="number" value={counted} onChange={(e) => setCounted(+e.target.value)} /></div>
-                <button className="btn danger" onClick={close}>{t("Clôturer la caisse")}</button>
+                <div><label>{t("Montant compté en caisse")}</label><input type="number" min={0} value={counted} onChange={(e) => setCounted(+e.target.value)} /></div>
+                <button className="btn danger" disabled={busy} onClick={close}>{t("Clôturer la caisse")}</button>
               </div>
             </>
           ) : (
             <>
               <h3>{t("Aucune caisse ouverte")}</h3>
               <div className="row" style={{ alignItems: 'flex-end' }}>
-                <div><label>{t("Fond de caisse initial")}</label><input type="number" value={openingFloat} onChange={(e) => setOpeningFloat(+e.target.value)} /></div>
-                <button className="btn" onClick={open}>{t("Ouvrir la caisse")}</button>
+                <div><label>{t("Fond de caisse initial")}</label><input type="number" min={0} value={openingFloat} onChange={(e) => setOpeningFloat(+e.target.value)} /></div>
+                <button className="btn" disabled={busy} onClick={open}>{t("Ouvrir la caisse")}</button>
               </div>
             </>
           )}

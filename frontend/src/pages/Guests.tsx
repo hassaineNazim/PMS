@@ -7,13 +7,19 @@ import { t } from '../i18n';
 export default function Guests() {
   const [data, setData] = useState<PagedResult<GuestDto> | null>(null);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<GuestDto | null>(null);
   const [creating, setCreating] = useState(false);
 
-  function load() {
-    api.get<PagedResult<GuestDto>>('/guests', { params: { search, pageSize: 100 } }).then((r) => setData(r.data));
+  function load(signal?: AbortSignal) {
+    api.get<PagedResult<GuestDto>>('/guests', { params: { search, page, pageSize: 25 }, signal })
+      .then((r) => setData(r.data)).catch(() => {});
   }
-  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [search]);
+  useEffect(() => {
+    const ac = new AbortController();
+    const timer = setTimeout(() => load(ac.signal), 250);
+    return () => { clearTimeout(timer); ac.abort(); };
+  }, [search, page]);
 
   async function remove(id: string) {
     if (!confirm(t("Supprimer ce client ?"))) return;
@@ -27,7 +33,7 @@ export default function Guests() {
       </PageHeader>
       <div className="content">
         <div className="toolbar">
-          <input placeholder={t("Rechercher un client…")} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+          <input placeholder={t("Rechercher un client…")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} style={{ maxWidth: 320 }} />
         </div>
         <div className="card">
           <table>
@@ -45,6 +51,15 @@ export default function Guests() {
               ))}
             </tbody>
           </table>
+          {data && data.totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderTop: '1px solid var(--border)' }}>
+              <span className="muted" style={{ fontSize: 13 }}>{t('Page {p} sur {n} ({c} clients)', { p: data.page, n: data.totalPages, c: data.totalCount })}</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn secondary small" disabled={data.page <= 1} onClick={() => setPage((p) => p - 1)}>{t('Précédent')}</button>
+                <button className="btn secondary small" disabled={data.page >= data.totalPages} onClick={() => setPage((p) => p + 1)}>{t('Suivant')}</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       {(creating || editing) && (

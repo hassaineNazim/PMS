@@ -41,6 +41,10 @@ public class CheckInService(
         var room = reservation.Room ?? throw new NotFoundException(nameof(Room), reservation.RoomId);
         if (room.Status == RoomStatus.Occupied)
             throw new ConflictException("The room is already occupied.");
+        if (room.Status == RoomStatus.OutOfService)
+            throw new ConflictException("The room is out of service.");
+        if (room.Status == RoomStatus.Dirty)
+            throw new BusinessRuleException("The room is marked as dirty and must be cleaned before check-in.");
 
         var tenantEntity = await db.TenantAsync(reservation.TenantId, ct);
         if (reservation.CheckIn > tenantEntity.BusinessDate)

@@ -37,6 +37,12 @@ services:
     # client address. Exposing this port would let callers forge X-Forwarded-For.
     ports:
       - "127.0.0.1:5080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   web:
     build:
@@ -44,7 +50,8 @@ services:
       dockerfile: Dockerfile
     container_name: pms-web
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "8090:80"
 

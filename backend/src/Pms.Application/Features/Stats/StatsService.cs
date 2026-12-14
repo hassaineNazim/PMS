@@ -17,29 +17,68 @@ public class StatsService(IApplicationDbContext db) : IStatsService
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var startDate = today.AddDays(-(Days - 1));
+        var startDateTime = new DateTimeOffset(startDate.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
+        var now = DateTimeOffset.UtcNow;
+        var thisMonthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var lastMonthStart = thisMonthStart.AddMonths(-1);
+
+        // Targeted SQL queries
         var rooms = await db.Rooms.Select(r => r.Status).ToListAsync(ct);
-        var reservations = await db.Reservations
-            .Select(r => new { r.Status, r.CheckIn, r.CheckOut, r.CreatedAt }).ToListAsync(ct);
-        var invoices = await db.Invoices
-            .Select(i => new { i.Total, i.CreatedAt }).ToListAsync(ct);
         var guestCount = await db.Guests.CountAsync(ct);
 
+        // Reservation counts by status in SQL
+        var resStatusGroups = await db.Reservations
+            .GroupBy(r => r.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        // Revenue aggregations directly in SQL
+        var totalRevenue = await db.Invoices.SumAsync(i => (decimal?)i.Total, ct) ?? 0m;
+        var invoiceCount = await db.Invoices.CountAsync(ct);
+        var thisMonthRevenue = await db.Invoices
+            .Where(i => i.CreatedAt >= thisMonthStart)
+            .SumAsync(i => (decimal?)i.Total, ct) ?? 0m;
+        var lastMonthRevenue = await db.Invoices
+            .Where(i => i.CreatedAt >= lastMonthStart && i.CreatedAt < thisMonthStart)
+            .SumAsync(i => (decimal?)i.Total, ct) ?? 0m;
+
+        // 14-day window data only (instead of all history)
+        var recentReservations = await db.Reservations
+            .Where(r => r.CreatedAt >= startDateTime)
+            .Select(r => r.CreatedAt)
+            .ToListAsync(ct);
+
+        var recentInvoices = await db.Invoices
+            .Where(i => i.CreatedAt >= startDateTime)
+            .Select(i => new { i.Total, i.CreatedAt })
+            .ToListAsync(ct);
+
+        var windowReservations = await db.Reservations
+            .Where(r => (r.Status == ReservationStatus.CheckedIn || r.Status == ReservationStatus.CheckedOut)
+                        && r.CheckIn <= today && r.CheckOut >= startDate)
+            .Select(r => new { r.CheckIn, r.CheckOut })
+            .ToListAsync(ct);
+
         var roomStats = BuildRoomStats(rooms);
-        var reservationStats = BuildReservationStats(reservations.Select(r => r.Status));
-        var revenueStats = BuildRevenueStats(invoices.Select(i => (i.Total, i.CreatedAt)));
+        var reservationStats = BuildReservationStats(resStatusGroups);
+        var revenueStats = new RevenueStatsDto(
+            decimal.Round(totalRevenue, 2),
+            decimal.Round(thisMonthRevenue, 2),
+            decimal.Round(lastMonthRevenue, 2),
+            Growth(thisMonthRevenue, lastMonthRevenue),
+            invoiceCount > 0 ? decimal.Round(totalRevenue / invoiceCount, 2) : 0,
+            invoiceCount);
 
         var charts = new ChartsDto(
             BuildSeries(startDate, today, day =>
-                reservations.Count(r => DateOnly.FromDateTime(r.CreatedAt.UtcDateTime) == day)),
+                recentReservations.Count(c => DateOnly.FromDateTime(c.UtcDateTime) == day)),
             BuildSeries(startDate, today, day =>
-                invoices.Where(i => DateOnly.FromDateTime(i.CreatedAt.UtcDateTime) == day).Sum(i => i.Total)),
+                recentInvoices.Where(i => DateOnly.FromDateTime(i.CreatedAt.UtcDateTime) == day).Sum(i => i.Total)),
             BuildSeries(startDate, today, day =>
             {
                 if (rooms.Count == 0) return 0;
-                var occupied = reservations.Count(r =>
-                    (r.Status == ReservationStatus.CheckedIn || r.Status == ReservationStatus.CheckedOut) &&
-                    r.CheckIn <= day && r.CheckOut > day);
+                var occupied = windowReservations.Count(r => r.CheckIn <= day && r.CheckOut > day);
                 return decimal.Round((decimal)occupied / rooms.Count * 100, 1);
             }),
             roomStats,
@@ -61,35 +100,15 @@ public class StatsService(IApplicationDbContext db) : IStatsService
             total > 0 ? decimal.Round((decimal)occupied / total * 100, 1) : 0);
     }
 
-    private static ReservationStatsDto BuildReservationStats(IEnumerable<ReservationStatus> statuses)
+    private static ReservationStatsDto BuildReservationStats(IEnumerable<dynamic> groups)
     {
-        var list = statuses.ToList();
-        return new ReservationStatsDto(
-            list.Count,
-            list.Count(s => s == ReservationStatus.Confirmed),
-            list.Count(s => s == ReservationStatus.CheckedIn),
-            list.Count(s => s == ReservationStatus.CheckedOut),
-            list.Count(s => s == ReservationStatus.Cancelled));
-    }
-
-    private static RevenueStatsDto BuildRevenueStats(IEnumerable<(decimal Total, DateTimeOffset CreatedAt)> invoices)
-    {
-        var list = invoices.ToList();
-        var now = DateTime.UtcNow;
-        var thisMonthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        var lastMonthStart = thisMonthStart.AddMonths(-1);
-
-        decimal thisMonth = list.Where(i => i.CreatedAt.UtcDateTime >= thisMonthStart).Sum(i => i.Total);
-        decimal lastMonth = list.Where(i => i.CreatedAt.UtcDateTime >= lastMonthStart && i.CreatedAt.UtcDateTime < thisMonthStart).Sum(i => i.Total);
-        decimal total = list.Sum(i => i.Total);
-
-        return new RevenueStatsDto(
-            decimal.Round(total, 2),
-            decimal.Round(thisMonth, 2),
-            decimal.Round(lastMonth, 2),
-            Growth(thisMonth, lastMonth),
-            list.Count > 0 ? decimal.Round(total / list.Count, 2) : 0,
-            list.Count);
+        var dict = groups.ToDictionary(g => (ReservationStatus)g.Status, g => (int)g.Count);
+        dict.TryGetValue(ReservationStatus.Confirmed, out var confirmed);
+        dict.TryGetValue(ReservationStatus.CheckedIn, out var checkedIn);
+        dict.TryGetValue(ReservationStatus.CheckedOut, out var checkedOut);
+        dict.TryGetValue(ReservationStatus.Cancelled, out var cancelled);
+        var total = dict.Values.Sum(); // includes no-shows
+        return new ReservationStatsDto(total, confirmed, checkedIn, checkedOut, cancelled);
     }
 
     private static List<TimeSeriesPoint> BuildSeries(DateOnly start, DateOnly end, Func<DateOnly, decimal> value)

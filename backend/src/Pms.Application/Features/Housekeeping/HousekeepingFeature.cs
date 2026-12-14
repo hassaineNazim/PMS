@@ -57,7 +57,17 @@ public class HousekeepingService(IApplicationDbContext db) : IHousekeepingServic
 
     private async Task<HousekeepingRoomDto> OneAsync(Guid roomId, CancellationToken ct)
     {
-        var board = await GetBoardAsync(ct);
-        return board.First(r => r.RoomId == roomId);
+        var r = await db.Rooms.FirstOrDefaultAsync(x => x.Id == roomId, ct)
+            ?? throw new NotFoundException(nameof(Room), roomId);
+        string? housekeeperName = null;
+        if (r.AssignedHousekeeperId is Guid hkId)
+        {
+            var staffMember = await db.Staff.FirstOrDefaultAsync(s => s.Id == hkId, ct);
+            if (staffMember is not null)
+                housekeeperName = staffMember.FirstName + " " + staffMember.LastName;
+        }
+
+        return new HousekeepingRoomDto(
+            r.Id, r.Number, r.Floor, r.Status, r.HousekeepingStatus, r.AssignedHousekeeperId, housekeeperName);
     }
 }
